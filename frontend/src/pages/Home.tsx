@@ -61,7 +61,7 @@ function Home() {
 
       <Hero />
 
-      <div className="container py-10">
+      <div id="camps" className="container py-10 scroll-mt-16">
 
         <h1 className="text-3xl mb-8 font-bold text-center">
           Popular Camps
