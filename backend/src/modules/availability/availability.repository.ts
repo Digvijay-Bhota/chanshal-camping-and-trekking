@@ -1,4 +1,5 @@
 import { pool } from "../../db"
+import { getPeakNightlyGuests } from "./occupancy"
 
 export type AvailabilityResult = {
   propertyId: number
@@ -20,7 +21,6 @@ export async function checkPropertyAvailability(
       SELECT
         p.id AS property_id,
         p.capacity,
-        COALESCE(SUM(b.guests), 0) AS booked_guests,
         (
           SELECT reason FROM property_availability_blocks pab
           WHERE pab.property_id = p.id
@@ -36,13 +36,8 @@ export async function checkPropertyAvailability(
             AND pab.end_date > $1
         ) AS is_blocked
       FROM properties p
-      LEFT JOIN bookings b ON b.property_id = p.id
-        AND b.status != 'cancelled'
-        AND b.check_in < $2
-        AND b.check_out > $1
       WHERE p.id = $3
         AND p.is_active = TRUE
-      GROUP BY p.id, p.capacity
     `,
     [checkIn, checkOut, propertyId]
   )
@@ -55,7 +50,9 @@ export async function checkPropertyAvailability(
   const capacity = Number(row.capacity)
   const isBlocked = Boolean(row.is_blocked)
   const blockReason = row.block_reason || null
-  const bookedGuests = isBlocked ? 0 : Number(row.booked_guests)
+  // Capacity is per night: bookedGuests is the busiest single night in the range.
+  const peakGuests = await getPeakNightlyGuests(pool, propertyId, checkIn, checkOut)
+  const bookedGuests = isBlocked ? 0 : peakGuests
 
   let availableCapacity = capacity - bookedGuests
   if (availableCapacity < 0) {
@@ -69,7 +66,7 @@ export async function checkPropertyAvailability(
   return {
     propertyId: Number(row.property_id),
     capacity,
-    bookedGuests: Number(row.booked_guests), // Preserve actual booked guests count if needed, but wait: instruction says "If overlap exists: return availability with: availableCapacity = 0, available = false, blocked = true, blockReason = reason".
+    bookedGuests: peakGuests, // busiest night of the range; when blocked, availableCapacity is still forced to 0
     availableCapacity,
     available: !isBlocked && availableCapacity > 0,
     blocked: isBlocked,
