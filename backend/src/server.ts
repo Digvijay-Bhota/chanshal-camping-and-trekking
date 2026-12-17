@@ -23,6 +23,9 @@ import {
   recordRefundSuccess,
   recordRefundFailure,
   createPaymentOrderWithLock,
+  BookingNotConfirmableError,
+  claimRefundForCancelledBookingPayment,
+  Payment,
 } from "./modules/payments/payment.repository"
 import {
   findUserById,
@@ -72,6 +75,34 @@ app.use(
     credentials: true,
   }),
 )
+
+function isRefundInProgressOrDone(paymentStatus: string): boolean {
+  return paymentStatus === "refunded" || paymentStatus === "refund_pending"
+}
+
+// Webhook response for a payment that arrived for a cancelled booking.
+// 2xx = handled (Razorpay stops retrying); 500 = retryable, Razorpay will redeliver.
+function respondToCancelledBookingRefund(
+  res: Response,
+  outcome: CancelledBookingRefundOutcome,
+): Response {
+  if (outcome.status === "refunded") {
+    return res.status(200).json({
+      message: "Booking was cancelled; payment refunded automatically",
+    })
+  }
+  if (outcome.status === "already_handled") {
+    return res.status(200).json({ message: "Payment already refunded or refund in progress" })
+  }
+  if (outcome.status === "refund_failed") {
+    return res.status(500).json({
+      message: "Automatic refund failed; it will be retried",
+    })
+  }
+  return res.status(500).json({
+    message: `Cannot refund payment for cancelled booking (${outcome.reason})`,
+  })
+}
 
 // ⚡ RAZORPAY WEBHOOK ROUTE (RAW BODY PARSER FOR SIGNATURE VERIFICATION)
 app.post(
@@ -149,6 +180,9 @@ app.post(
         if (paymentRecord.status === "captured") {
           return res.status(200).json({ message: "Payment already captured" })
         }
+        if (isRefundInProgressOrDone(paymentRecord.status)) {
+          return res.status(200).json({ message: "Payment already refunded or refund in progress" })
+        }
 
         // Verify amount & currency match stored order
         const expectedAmountInPaise = Math.round(paymentRecord.amount * 100)
@@ -156,12 +190,32 @@ app.post(
           return res.status(400).json({ message: "Payment amount or currency mismatch" })
         }
 
-        await capturePaymentAndConfirmBooking(
-          paymentRecord.id,
-          paymentRecord.bookingId,
-          razorpayPaymentId,
-          signature.trim(),
-        )
+        try {
+          await capturePaymentAndConfirmBooking(
+            paymentRecord.id,
+            paymentRecord.bookingId,
+            razorpayPaymentId,
+            signature.trim(),
+          )
+        } catch (captureError) {
+          if (!(captureError instanceof BookingNotConfirmableError)) {
+            throw captureError
+          }
+          // The booking was cancelled before this payment arrived. Never revive it:
+          // refund the captured payment instead.
+          if (!razorpayPaymentId || paymentEntity.status !== "captured") {
+            return res.status(200).json({ message: "Payment for cancelled booking is not captured; ignored" })
+          }
+          return respondToCancelledBookingRefund(
+            res,
+            await refundPaymentForCancelledBooking(
+              paymentRecord,
+              razorpayPaymentId,
+              signature.trim(),
+              "/api/payments/webhook",
+            ),
+          )
+        }
 
         return res.status(200).json({ message: "Payment captured successfully" })
       }
@@ -216,6 +270,9 @@ app.post(
         if (paymentRecord.status === "captured") {
           return res.status(200).json({ message: "Order already paid and captured" })
         }
+        if (isRefundInProgressOrDone(paymentRecord.status)) {
+          return res.status(200).json({ message: "Payment already refunded or refund in progress" })
+        }
 
         // Verify amount & currency
         const expectedAmountInPaise = Math.round(paymentRecord.amount * 100)
@@ -223,12 +280,47 @@ app.post(
           return res.status(400).json({ message: "Payment amount or currency mismatch" })
         }
 
-        await capturePaymentAndConfirmBooking(
-          paymentRecord.id,
-          paymentRecord.bookingId,
-          paymentRecord.providerPaymentId || "webhook_order_paid",
-          signature.trim(),
-        )
+        try {
+          await capturePaymentAndConfirmBooking(
+            paymentRecord.id,
+            paymentRecord.bookingId,
+            paymentRecord.providerPaymentId || "webhook_order_paid",
+            signature.trim(),
+          )
+        } catch (captureError) {
+          if (!(captureError instanceof BookingNotConfirmableError)) {
+            throw captureError
+          }
+          // order.paid also carries the captured payment, needed to refund it.
+          const orderPaymentEntity = payload.payment?.entity
+          if (
+            orderPaymentEntity &&
+            (Number(orderPaymentEntity.amount) !== expectedAmountInPaise ||
+              String(orderPaymentEntity.currency || "") !== paymentRecord.currency)
+          ) {
+            return res.status(400).json({ message: "Payment amount or currency mismatch" })
+          }
+          const orderPaymentId = String(orderPaymentEntity?.id || paymentRecord.providerPaymentId || "")
+          if (!orderPaymentId || (orderPaymentEntity && orderPaymentEntity.status !== "captured")) {
+            // Cannot refund without a captured payment id. The matching payment.captured
+            // event carries it and is handled the same way, so do not make Razorpay retry.
+            logError("order.paid for cancelled booking without a captured payment entity", {
+              route: "/api/payments/webhook",
+              bookingId: paymentRecord.bookingId,
+              paymentId: paymentRecord.id,
+            })
+            return res.status(200).json({ message: "Order paid for cancelled booking; refund deferred to payment.captured" })
+          }
+          return respondToCancelledBookingRefund(
+            res,
+            await refundPaymentForCancelledBooking(
+              paymentRecord,
+              orderPaymentId,
+              signature.trim(),
+              "/api/payments/webhook",
+            ),
+          )
+        }
 
         return res.status(200).json({ message: "Order paid successfully" })
       }
@@ -1103,7 +1195,30 @@ async function processFullRefundAndCancellation(
     return { status: "refund_failed", message: "Missing Razorpay payment ID for refund" }
   }
 
-  const { payment } = prep
+  const result = await executeGatewayRefund(
+    prep.payment,
+    bookingId,
+    prep.payment.status,
+    "processFullRefundAndCancellation",
+  )
+  if (result.status === "success") {
+    return { status: "success", message: "Booking cancelled and payment refunded" }
+  }
+  return { status: "refund_failed", message: result.message }
+}
+
+// Calls Razorpay to refund `payment` in full and records the outcome in the DB.
+// The payment row must already be claimed (refund_pending) by the caller.
+// `previousStatus` is the payment status before it was claimed: when it was
+// "refund_failed" an earlier attempt may have reached the gateway, so the gateway is
+// asked first and an already-processed refund is reused instead of refunding twice.
+async function executeGatewayRefund(
+  payment: Pick<Payment, "id" | "amount" | "providerPaymentId">,
+  bookingId: number,
+  previousStatus: string,
+  routeLabel: string,
+  extra?: { receipt?: string; notes?: Record<string, string> },
+): Promise<{ status: "success"; refundId: string } | { status: "failed"; message: string }> {
   const amountInPaise = Math.round(payment.amount * 100)
 
   let refundId = ""
@@ -1112,7 +1227,7 @@ async function processFullRefundAndCancellation(
   try {
     const razorpay = getRazorpayInstance()
 
-    if (payment.status === "refund_failed") {
+    if (previousStatus === "refund_failed") {
       const rzpPayment = await razorpay.payments.fetch(payment.providerPaymentId!)
       if (
         rzpPayment.refund_status === "full" ||
@@ -1136,9 +1251,11 @@ async function processFullRefundAndCancellation(
     if (!refundId) {
       const rzpRefund = await razorpay.payments.refund(payment.providerPaymentId!, {
         amount: amountInPaise,
+        ...(extra?.receipt ? { receipt: extra.receipt } : {}),
         notes: {
           bookingId: String(bookingId),
           paymentId: String(payment.id),
+          ...(extra?.notes ?? {}),
         },
       })
       refundId = rzpRefund.id
@@ -1153,7 +1270,7 @@ async function processFullRefundAndCancellation(
     }
 
     logError("Razorpay refund API call failed", {
-      route: "processFullRefundAndCancellation",
+      route: routeLabel,
       bookingId,
       paymentId: payment.id,
       errorDetails,
@@ -1165,29 +1282,82 @@ async function processFullRefundAndCancellation(
   if (!rzpError && refundId) {
     try {
       await recordRefundSuccess(payment.id, bookingId, refundId)
-      return { status: "success", message: "Booking cancelled and payment refunded" }
     } catch (dbErr) {
       logError("CRITICAL RECONCILIATION ERROR: Gateway refund succeeded but DB update failed", {
-        route: "processFullRefundAndCancellation",
+        route: routeLabel,
         bookingId,
         paymentId: payment.id,
         refundId,
         error: dbErr,
       })
-      return { status: "success", message: "Booking cancelled and payment refunded" }
     }
+    return { status: "success", refundId }
   } else {
     try {
       await recordRefundFailure(payment.id, rzpError || "Refund failed")
     } catch (dbErr) {
       logError("Failed to record refund failure in DB", {
-        route: "processFullRefundAndCancellation",
+        route: routeLabel,
         bookingId,
         error: dbErr,
       })
     }
-    return { status: "refund_failed", message: rzpError || "Razorpay refund failed" }
+    return { status: "failed", message: rzpError || "Razorpay refund failed" }
   }
+}
+
+type CancelledBookingRefundOutcome =
+  | { status: "refunded" }
+  | { status: "already_handled"; paymentStatus: string }
+  | { status: "refund_failed"; message: string }
+  | { status: "inconsistent"; reason: string }
+
+// A real, verified payment arrived for a booking that is already cancelled. Keep the
+// booking cancelled and refund the money automatically. Safe to call repeatedly and
+// concurrently: claimRefundForCancelledBookingPayment lets exactly one caller move the
+// payment to refund_pending, and only that caller talks to Razorpay.
+async function refundPaymentForCancelledBooking(
+  paymentRecord: Payment,
+  razorpayPaymentId: string,
+  signature: string,
+  routeLabel: string,
+): Promise<CancelledBookingRefundOutcome> {
+  const claim = await claimRefundForCancelledBookingPayment(
+    paymentRecord.id,
+    paymentRecord.bookingId,
+    razorpayPaymentId,
+    signature,
+  )
+
+  if (claim.status === "already_handled") {
+    return { status: "already_handled", paymentStatus: claim.paymentStatus }
+  }
+  if (claim.status !== "ready") {
+    return { status: "inconsistent", reason: claim.status }
+  }
+
+  logInfo("Payment received for cancelled booking; refunding automatically", {
+    route: routeLabel,
+    bookingId: paymentRecord.bookingId,
+    paymentId: paymentRecord.id,
+  })
+
+  const result = await executeGatewayRefund(
+    claim.payment,
+    paymentRecord.bookingId,
+    claim.previousStatus,
+    routeLabel,
+    {
+      // Deterministic reference: one payment row -> one refund receipt.
+      receipt: `auto_refund_pay_${paymentRecord.id}`,
+      notes: { reason: "payment_for_cancelled_booking" },
+    },
+  )
+
+  if (result.status === "success") {
+    return { status: "refunded" }
+  }
+  return { status: "refund_failed", message: result.message }
 }
 
 // 🔴 DELETE BOOKING
@@ -2168,13 +2338,56 @@ app.post(
         return res.status(400).json({ message: "Invalid payment signature" })
       }
 
+      if (isRefundInProgressOrDone(paymentRecord.status)) {
+        return res.status(409).json({
+          message: "This payment has already been refunded or is being refunded",
+          bookingId: parsedBookingId,
+          paymentStatus: paymentRecord.status === "refunded" ? "refunded" : "refund_pending",
+          bookingStatus: booking.status,
+        })
+      }
+
       // Atomic update of payments and bookings tables
-      await capturePaymentAndConfirmBooking(
-        paymentRecord.id,
-        parsedBookingId,
-        razorpay_payment_id.trim(),
-        razorpay_signature.trim(),
-      )
+      try {
+        await capturePaymentAndConfirmBooking(
+          paymentRecord.id,
+          parsedBookingId,
+          razorpay_payment_id.trim(),
+          razorpay_signature.trim(),
+        )
+      } catch (captureError) {
+        if (!(captureError instanceof BookingNotConfirmableError)) {
+          throw captureError
+        }
+        // The booking was cancelled before the payment arrived (signature already verified
+        // above). Keep it cancelled and refund the payment automatically. The response is
+        // non-2xx so the frontend does not announce a confirmed booking.
+        const outcome = await refundPaymentForCancelledBooking(
+          paymentRecord,
+          razorpay_payment_id.trim(),
+          razorpay_signature.trim(),
+          "/api/payments/verify",
+        )
+        if (outcome.status === "refunded" || outcome.status === "already_handled") {
+          return res.status(409).json({
+            message:
+              "This booking was cancelled before your payment completed. The payment has been refunded automatically.",
+            bookingId: parsedBookingId,
+            paymentStatus: outcome.status === "refunded" ? "refunded" : "refund_pending",
+            bookingStatus: "cancelled",
+          })
+        }
+        if (outcome.status === "refund_failed") {
+          return res.status(502).json({
+            message:
+              "This booking was cancelled before your payment completed. The automatic refund could not be completed yet and will be retried.",
+            bookingId: parsedBookingId,
+            paymentStatus: "refund_failed",
+            bookingStatus: "cancelled",
+          })
+        }
+        throw new Error(`Cannot refund payment for cancelled booking (${outcome.reason})`)
+      }
 
       return res.status(200).json({
         message: "Payment verified",
