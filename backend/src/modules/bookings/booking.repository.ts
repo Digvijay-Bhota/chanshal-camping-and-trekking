@@ -295,50 +295,6 @@ export async function findOverlappingBooking(
   return mapRowToBooking(result.rows[0])
 }
 
-export async function findRecentDuplicateBooking(
-  userId: number,
-  propertyId: number,
-  checkIn: string,
-  checkOut: string,
-  guests: number,
-  totalAmount: number,
-): Promise<Booking | null> {
-  const result = await pool.query<BookingRow>(
-    `
-      SELECT
-        id,
-        user_id,
-        property_id,
-        check_in,
-        check_out,
-        guests,
-        total_amount,
-        status,
-        payment_status,
-        contact_phone,
-        created_at,
-        updated_at
-      FROM bookings
-      WHERE user_id = $1
-        AND property_id = $2
-        AND check_in = $3
-        AND check_out = $4
-        AND guests = $5
-        AND total_amount = $6
-        AND status != 'cancelled'
-        AND created_at >= NOW() - INTERVAL '10 minutes'
-      LIMIT 1
-    `,
-    [userId, propertyId, checkIn, checkOut, guests, totalAmount],
-  )
-
-  if (result.rows.length === 0) {
-    return null
-  }
-
-  return mapRowToBooking(result.rows[0])
-}
-
 export type CreateBookingTransactionInput = {
   userId: number
   propertyId: number
@@ -353,6 +309,7 @@ export type CreateBookingTransactionResult =
   | { status: "user_not_found" }
   | { status: "camp_not_found" }
   | { status: "overlap" }
+  | { status: "duplicate" }
   | { status: "capacity_unavailable" }
   | { status: "availability_blocked" }
 
@@ -430,6 +387,31 @@ export async function createBookingTransaction(
     }
     const pricePerNight = Number(propRes.rows[0].price_per_night)
     const capacity = Number(propRes.rows[0].capacity)
+    const totalAmount = pricePerNight * input.guests * nights
+
+    // 3.1 Duplicate submission check (double click / retry). It runs under the property
+    // row lock taken above, so two identical concurrent requests are serialised: the
+    // second one sees the first one's committed booking and is rejected.
+    const duplicateRes = await client.query(
+      `
+        SELECT 1
+        FROM bookings
+        WHERE user_id = $1
+          AND property_id = $2
+          AND check_in = $3
+          AND check_out = $4
+          AND guests = $5
+          AND total_amount = $6
+          AND status != 'cancelled'
+          AND created_at >= NOW() - INTERVAL '10 minutes'
+        LIMIT 1
+      `,
+      [input.userId, input.propertyId, input.checkIn, input.checkOut, input.guests, totalAmount],
+    )
+    if (duplicateRes.rows.length > 0) {
+      await client.query("ROLLBACK")
+      return { status: "duplicate" }
+    }
 
     // 3.5 Check Availability Blocks (Blackouts)
     const blockRes = await client.query(
@@ -463,8 +445,6 @@ export async function createBookingTransaction(
     }
 
     // 5. Booking INSERT
-    const totalAmount = pricePerNight * input.guests * nights
-
     const insertRes = await client.query<BookingRow>(
       `
         INSERT INTO bookings (

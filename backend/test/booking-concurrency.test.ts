@@ -154,4 +154,70 @@ describe("createBookingTransaction", () => {
     expect(result.status).toBe("availability_blocked")
     expect(await countActiveBookings(propertyId)).toBe(0)
   })
+
+  describe("duplicate submissions (same user, camp, dates, guests)", () => {
+    it.each(Array.from({ length: 5 }, (_, i) => i + 1))(
+      "round %i: 5 identical concurrent requests create exactly 1 booking, the rest are duplicate",
+      async () => {
+        const propertyId = await createProperty(10) // plenty of room: only the duplicate rule can reject
+        const user = await createUser()
+
+        const results = await Promise.all(
+          Array.from({ length: 5 }, () => book(user, propertyId, "2032-02-10", "2032-02-12")),
+        )
+
+        const statuses = results.map((r) => r.status)
+        expect(statuses.filter((s) => s === "success")).toHaveLength(1)
+        expect(statuses.filter((s) => s === "duplicate")).toHaveLength(4)
+        expect(await countActiveBookings(propertyId)).toBe(1)
+      },
+    )
+
+    it("a sequential repeat of the same booking is a duplicate", async () => {
+      const propertyId = await createProperty(10)
+      const user = await createUser()
+
+      expect((await book(user, propertyId, "2032-03-10", "2032-03-12")).status).toBe("success")
+      expect((await book(user, propertyId, "2032-03-10", "2032-03-12")).status).toBe("duplicate")
+      expect(await countActiveBookings(propertyId)).toBe(1)
+    })
+
+    it("a different stay by the same user is not a duplicate", async () => {
+      const propertyId = await createProperty(10)
+      const user = await createUser()
+
+      const results = await Promise.all([
+        book(user, propertyId, "2032-04-10", "2032-04-12"),
+        book(user, propertyId, "2032-04-20", "2032-04-22"),
+        book(user, propertyId, "2032-04-10", "2032-04-13"),
+      ])
+
+      expect(results.map((r) => r.status)).toEqual(["success", "success", "success"])
+      expect(await countActiveBookings(propertyId)).toBe(3)
+    })
+
+    it("the same stay by a different user is not a duplicate", async () => {
+      const propertyId = await createProperty(10)
+      const [a, b] = [await createUser(), await createUser()]
+
+      const results = await Promise.all([
+        book(a, propertyId, "2032-05-10", "2032-05-12"),
+        book(b, propertyId, "2032-05-10", "2032-05-12"),
+      ])
+
+      expect(results.map((r) => r.status)).toEqual(["success", "success"])
+    })
+
+    it("a cancelled booking does not make a new identical request a duplicate", async () => {
+      const propertyId = await createProperty(10)
+      const user = await createUser()
+
+      const first = await book(user, propertyId, "2032-06-10", "2032-06-12")
+      expect(first.status).toBe("success")
+      if (first.status !== "success") return
+      await pool.query(`UPDATE bookings SET status = 'cancelled' WHERE id = $1`, [first.booking.id])
+
+      expect((await book(user, propertyId, "2032-06-10", "2032-06-12")).status).toBe("success")
+    })
+  })
 })

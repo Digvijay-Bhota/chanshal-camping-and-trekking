@@ -49,7 +49,6 @@ import {
   cancelBookingForUser,
   cancelBookingById,
   findOverlappingBooking,
-  findRecentDuplicateBooking,
   createBookingTransaction,
   findAllBookingsWithDetails,
   updateBookingStatus,
@@ -951,22 +950,6 @@ app.post(
         return res.status(404).json({ message: "Camp not found" })
       }
 
-      const totalAmount = property.pricePerNight * guestsNum * nights
-
-      const duplicateBooking = await findRecentDuplicateBooking(
-        userId,
-        property.id,
-        checkInStr,
-        checkOutStr,
-        guestsNum,
-        totalAmount,
-      )
-      if (duplicateBooking) {
-        return res
-          .status(409)
-          .json({ message: "Duplicate booking submission" })
-      }
-
       const result = await createBookingTransaction({
         userId,
         propertyId: propId,
@@ -988,6 +971,12 @@ app.post(
         return res
           .status(409)
           .json({ message: "Property is already booked for the selected dates" })
+      }
+
+      if (result.status === "duplicate") {
+        return res
+          .status(409)
+          .json({ message: "Duplicate booking submission" })
       }
 
       if (result.status === "capacity_unavailable") {
