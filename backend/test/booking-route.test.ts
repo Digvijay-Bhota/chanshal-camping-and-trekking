@@ -105,3 +105,22 @@ describe("POST /api/bookings nights and price", () => {
     expect(res.status).toBe(400)
   })
 })
+
+// bookingLimiter allows 10 POSTs per window and this file shares it, so keep the request count small.
+describe("POST /api/bookings duplicate submissions", () => {
+  it("3 identical concurrent requests: one 201, the rest 409 'Duplicate booking submission', one row", async () => {
+    const responses = await Promise.all(
+      Array.from({ length: 3 }, () => post({ checkIn: "2033-01-10", days: 2 })),
+    )
+
+    expect(responses.map((r) => r.status).sort()).toEqual([201, 409, 409])
+    for (const res of responses.filter((r) => r.status === 409)) {
+      expect(await res.json()).toEqual({ message: "Duplicate booking submission" })
+    }
+    expect(await dbBooking("2033-01-10")).toHaveLength(1)
+  })
+
+  it("a different stay right after is still accepted", async () => {
+    expect((await post({ checkIn: "2033-02-10", days: 2 })).status).toBe(201)
+  })
+})
