@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import toast from "react-hot-toast"
 import { motion } from "framer-motion"
 import { useAuth } from "../context/AuthContext"
+import { MAX_STAY_NIGHTS, addDaysToDateString, todayInIndia } from "../utils/date"
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "")
 
@@ -126,19 +127,12 @@ function Booking() {
 
   // 🔍 CHECK AVAILABILITY
   useEffect(() => {
-    if (!id || !form.date || !form.days || form.days < 1) {
+    if (!id || !form.date || !form.days || form.days < 1 || form.days > MAX_STAY_NIGHTS) {
       setAvailability(null)
       return
     }
 
-    const [inYear, inMonth, inDay] = form.date.split("-").map(Number)
-    const inDateObj = new Date(inYear, inMonth - 1, inDay)
-    inDateObj.setDate(inDateObj.getDate() + form.days)
-
-    const outYear = inDateObj.getFullYear()
-    const outMonth = String(inDateObj.getMonth() + 1).padStart(2, "0")
-    const outDay = String(inDateObj.getDate()).padStart(2, "0")
-    const checkOutStr = `${outYear}-${outMonth}-${outDay}`
+    const checkOutStr = addDaysToDateString(form.date, form.days)
 
     const controller = new AbortController()
     setCheckingAvailability(true)
@@ -199,11 +193,13 @@ function Booking() {
     Number(form.people || 1) *
     Number(form.days || 1)
 
-  const today = new Date().toISOString().split("T")[0]
+  const today = todayInIndia()
+  const staysTooLong = Number(form.days) > MAX_STAY_NIGHTS
 
   const isSubmitDisabled =
     submitting ||
     checkingAvailability ||
+    staysTooLong ||
     (availability !== null && (!availability.available || form.people > (availability.availableCapacity ?? 0)))
 
   const handleSubmit = async () => {
@@ -214,6 +210,11 @@ function Booking() {
 
     if (!form.name || !form.phone || !form.date) {
       toast.error("Please fill all fields")
+      return
+    }
+
+    if (Number(form.days) > MAX_STAY_NIGHTS) {
+      toast.error(`Stays are limited to ${MAX_STAY_NIGHTS} nights`)
       return
     }
 
@@ -462,6 +463,7 @@ function Booking() {
                   <input
                     type="number"
                     min="1"
+                    max={MAX_STAY_NIGHTS}
                     value={form.days}
                     onChange={e =>
                       setForm({
@@ -472,6 +474,11 @@ function Booking() {
                     className="w-full p-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:border-green-500 transition"
                     placeholder="Days"
                   />
+                  {staysTooLong && (
+                    <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                      Stays are limited to {MAX_STAY_NIGHTS} nights.
+                    </p>
+                  )}
                 </div>
               </div>
 
