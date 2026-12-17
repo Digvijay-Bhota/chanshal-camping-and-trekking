@@ -12,6 +12,7 @@ import Home from "./pages/Home"
 import Booking from "./pages/Booking"
 import MyBookings from "./pages/MyBookings"
 import Login from "./pages/Login"
+import ChangePassword from "./pages/ChangePassword"
 import AdminDashboard from "./pages/AdminDashboard"
 import AdminProperties from "./pages/AdminProperties"
 import PaymentSuccess from "./pages/PaymentSuccess"
@@ -68,6 +69,18 @@ function App() {
               <ProtectedRoute>
                 <PageWrapper>
                   <MyBookings />
+                </PageWrapper>
+              </ProtectedRoute>
+            }
+          />
+
+          {/* 🔑 CHANGE PASSWORD */}
+          <Route
+            path="/account/password"
+            element={
+              <ProtectedRoute>
+                <PageWrapper>
+                  <ChangePassword />
                 </PageWrapper>
               </ProtectedRoute>
             }

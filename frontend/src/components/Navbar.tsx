@@ -211,6 +211,13 @@ function Navbar() {
                     </button>
 
                     <button
+                      onClick={() => navigate("/account/password")}
+                      className="block w-full text-left hover:text-green-500 mt-2"
+                    >
+                      Change Password
+                    </button>
+
+                    <button
                       onClick={handleLogout}
                       className="block w-full text-left hover:text-red-500 mt-2"
                     >
@@ -266,6 +273,12 @@ function Navbar() {
           <button onClick={toggleTheme}>
             {dark ? "Light Mode" : "Dark Mode"}
           </button>
+
+          {isAuthenticated && (
+            <button onClick={() => navigate("/account/password")}>
+              Change Password
+            </button>
+          )}
 
           {isAuthenticated ? (
             <button

@@ -33,6 +33,7 @@ import {
   findUserByPhone,
   createUser,
   updateUserPhone,
+  updateUserPasswordHash,
 } from "./modules/users/user.repository"
 import { hashPassword, verifyPassword } from "./modules/users/password.util"
 import { resolveStay, todayInIndia } from "./modules/bookings/stay-dates"
@@ -361,6 +362,20 @@ export const authLimiter = rateLimit({
   },
 })
 
+// Counts per authenticated user (this limiter always runs after requireAuth), and only
+// failed attempts, so a successful change does not use up the budget.
+export const changePasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => `user:${(req as AuthenticatedRequest).userId ?? "anonymous"}`,
+  message: {
+    message: "Too many password change attempts. Please try again later.",
+  },
+})
+
 export const paymentLimiter = rateLimit({
   windowMs: 1 * 60 * 1000,
   max: 10,
@@ -671,6 +686,87 @@ app.post("/api/users/login", authLimiter, async (req: Request, res: Response) =>
     return res.status(500).json({ message: "Failed to login user" })
   }
 })
+
+// 🔑 CHANGE PASSWORD (logged-in user; identity comes only from the auth cookie)
+// bcrypt only uses the first 72 bytes of a password, so longer new passwords are refused
+// rather than silently truncated.
+const MAX_PASSWORD_BYTES = 72
+
+app.post(
+  "/api/auth/change-password",
+  requireAuth,
+  changePasswordLimiter,
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const userId = req.userId!
+      const { currentPassword, newPassword } = req.body ?? {}
+
+      if (
+        typeof currentPassword !== "string" ||
+        currentPassword === "" ||
+        typeof newPassword !== "string"
+      ) {
+        return res
+          .status(400)
+          .json({ message: "Current password and new password are required" })
+      }
+
+      if (newPassword.length < 8) {
+        return res
+          .status(400)
+          .json({ message: "Password must be at least 8 characters long" })
+      }
+
+      if (Buffer.byteLength(newPassword, "utf8") > MAX_PASSWORD_BYTES) {
+        return res.status(400).json({
+          message: `Password must be at most ${MAX_PASSWORD_BYTES} bytes long`,
+        })
+      }
+
+      if (newPassword === currentPassword) {
+        return res
+          .status(400)
+          .json({ message: "New password must be different from the current password" })
+      }
+
+      const user = await findUserById(userId)
+      if (!user) {
+        return res.status(401).json({ message: "Unauthorized" })
+      }
+
+      if (!user.passwordHash) {
+        return res
+          .status(400)
+          .json({ message: "This account does not have a password set" })
+      }
+
+      const isCurrentValid = await verifyPassword(currentPassword, user.passwordHash)
+      if (!isCurrentValid) {
+        return res.status(401).json({ message: "Current password is incorrect" })
+      }
+
+      const newHash = await hashPassword(newPassword)
+      const updated = await updateUserPasswordHash(user.id, newHash)
+      if (!updated) {
+        return res.status(401).json({ message: "Unauthorized" })
+      }
+
+      // Re-issue the cookie for this session (same as login). Tokens are stateless, so
+      // previously issued tokens on other devices remain valid until they expire.
+      res.cookie("auth_token", signAuthToken(user.id, user.role), COOKIE_OPTIONS)
+
+      return res.status(200).json({ message: "Password changed" })
+    } catch (error) {
+      logError("Failed to change password", {
+        route: "/api/auth/change-password",
+        method: "POST",
+        userId: req.userId,
+        error,
+      })
+      return res.status(500).json({ message: "Failed to change password" })
+    }
+  },
+)
 
 // 🚪 USER LOGOUT
 app.post("/api/users/logout", (_: Request, res: Response) => {

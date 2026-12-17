@@ -181,3 +181,21 @@ export async function updateUserPhone(
 
   return mapRowToUser(result.rows[0])
 }
+
+// Returns true when a row was updated. Never returns the hash.
+export async function updateUserPasswordHash(
+  id: number,
+  passwordHash: string,
+): Promise<boolean> {
+  const result = await pool.query(
+    `
+      UPDATE users
+      SET password_hash = $2,
+          updated_at = NOW()
+      WHERE id = $1
+    `,
+    [id, passwordHash],
+  )
+
+  return (result.rowCount ?? 0) > 0
+}
