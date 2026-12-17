@@ -1,5 +1,6 @@
 import { pool } from "../../db"
 import { nightsBetween } from "./stay-dates"
+import { getPeakNightlyGuests } from "../availability/occupancy"
 
 export type Booking = {
   id: number
@@ -447,19 +448,14 @@ export async function createBookingTransaction(
       return { status: "availability_blocked" }
     }
 
-    // 4. Overlap & Capacity check
-    const capacityRes = await client.query(
-      `
-        SELECT COALESCE(SUM(guests), 0) as booked_guests
-        FROM bookings
-        WHERE property_id = $1
-          AND status != 'cancelled'
-          AND check_in < $3
-          AND check_out > $2
-      `,
-      [input.propertyId, input.checkIn, input.checkOut],
+    // 4. Capacity check, per night: the busiest night of the stay must still have room
+    // (the property row is locked above, so this cannot race with another booking).
+    const bookedGuests = await getPeakNightlyGuests(
+      client,
+      input.propertyId,
+      input.checkIn,
+      input.checkOut,
     )
-    const bookedGuests = Number(capacityRes.rows[0].booked_guests)
     const availableCapacity = capacity - bookedGuests
     if (input.guests > availableCapacity) {
       await client.query("ROLLBACK")
