@@ -239,11 +239,11 @@ app.post(
           return res.status(404).json({ message: "Payment order not found" })
         }
 
-        if (paymentRecord.status === "captured") {
-          return res.status(200).json({ message: "Payment already captured" })
+        // The settled-state guard is inside the UPDATE (atomic); null means nothing changed.
+        const failedPayment = await markPaymentFailed(paymentRecord.id, errorMessage)
+        if (!failedPayment) {
+          return res.status(200).json({ message: "Payment already settled; failure ignored" })
         }
-
-        await markPaymentFailed(paymentRecord.id, errorMessage)
         return res.status(200).json({ message: "Payment failure recorded" })
       }
 

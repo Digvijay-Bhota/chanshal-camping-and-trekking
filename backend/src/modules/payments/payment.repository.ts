@@ -349,6 +349,9 @@ export async function capturePaymentAndConfirmBooking(
   }
 }
 
+// Atomically marks a payment failed. The settled-state guard lives in the UPDATE itself (no
+// read-then-write race): a payment that is captured or in any refund state is never touched.
+// Returns null when no row was updated (unknown id, or payment already settled).
 export async function markPaymentFailed(
   paymentId: number,
   errorMessage: string | null,
@@ -360,6 +363,7 @@ export async function markPaymentFailed(
           error_message = $2,
           updated_at = NOW()
       WHERE id = $1
+        AND status NOT IN ('captured', 'refunded', 'refund_pending', 'refund_failed')
       RETURNING
         id,
         booking_id,

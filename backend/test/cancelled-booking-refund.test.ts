@@ -433,3 +433,73 @@ describe("POST /api/payments/verify", () => {
     expect(rzp.payments.refund).toHaveBeenCalledTimes(2)
   })
 })
+
+describe("payment.failed webhook", () => {
+  function failedEvent(s: Setup) {
+    return {
+      event: "payment.failed",
+      payload: {
+        payment: {
+          entity: {
+            id: s.razorpayPaymentId,
+            order_id: s.orderId,
+            status: "failed",
+            error_description: "Card declined by issuer",
+          },
+        },
+      },
+    }
+  }
+
+  async function paymentRow(s: Setup) {
+    const r = await pool.query(
+      `SELECT status, error_message, updated_at FROM payments WHERE id = $1`,
+      [s.paymentId],
+    )
+    return r.rows[0] as { status: string; error_message: string | null; updated_at: Date }
+  }
+
+  it.each(["captured", "refunded", "refund_pending", "refund_failed"])(
+    "leaves a %s payment completely unchanged",
+    async (status) => {
+      const s = await setup("pending", status)
+      await pool.query(`UPDATE payments SET error_message = $2 WHERE id = $1`, [s.paymentId, `prior-${status}`])
+      const before = await paymentRow(s)
+      await delay(20) // so an unwanted NOW() would visibly move updated_at
+
+      const res = await webhook(failedEvent(s))
+      expect(res.status).toBe(200)
+      expect(((await res.json()) as { message: string }).message).toBe("Payment already settled; failure ignored")
+
+      const after = await paymentRow(s)
+      expect(after.status).toBe(status)
+      expect(after.error_message).toBe(`prior-${status}`)
+      expect(after.updated_at.getTime()).toBe(before.updated_at.getTime())
+    },
+  )
+
+  it("still marks a created payment as failed with the error message", async () => {
+    const s = await setup("pending", "created")
+    const res = await webhook(failedEvent(s))
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as { message: string }).message).toBe("Payment failure recorded")
+    const after = await paymentRow(s)
+    expect(after.status).toBe("failed")
+    expect(after.error_message).toBe("Card declined by issuer")
+  })
+
+  it("is idempotent for an already failed payment", async () => {
+    const s = await setup("pending", "created")
+    expect((await webhook(failedEvent(s))).status).toBe(200)
+    expect((await webhook(failedEvent(s))).status).toBe(200)
+    const after = await paymentRow(s)
+    expect(after.status).toBe("failed")
+    expect(after.error_message).toBe("Card declined by issuer")
+  })
+
+  it("returns 404 for an unknown order", async () => {
+    const s = await setup("pending", "created")
+    const res = await webhook(failedEvent({ ...s, orderId: `order_unknown_${runTag}` }))
+    expect(res.status).toBe(404)
+  })
+})
