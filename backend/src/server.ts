@@ -1637,14 +1637,21 @@ app.post(
     const trimmedReason = reason && typeof reason === "string" ? reason.trim().substring(0, 500) : null
 
     try {
-      // Check property exists (we could check via property repo, but getAdminPropertyAvailability does it similarly)
-      const propExists = await pool.query(`SELECT id FROM properties WHERE id = $1`, [propertyId])
-      if (propExists.rows.length === 0) {
+      const result = await createPropertyAvailabilityBlock(propertyId, startDateStr, endDateStr, trimmedReason, userId)
+
+      if (result.status === "property_not_found") {
         return res.status(404).json({ message: "Property not found" })
       }
 
-      const block = await createPropertyAvailabilityBlock(propertyId, startDateStr, endDateStr, trimmedReason, userId)
-      return res.status(201).json(block)
+      if (result.status === "active_bookings") {
+        // Booking ids and dates only: no guest names, phones or emails.
+        return res.status(409).json({
+          message: "Cannot block dates that have active bookings",
+          conflictingBookings: result.bookings,
+        })
+      }
+
+      return res.status(201).json(result.block)
     } catch (error) {
       console.error("Failed to create availability block:", error)
       return res.status(500).json({ message: "Failed to create availability block" })

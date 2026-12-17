@@ -207,38 +207,98 @@ export async function getPropertyAvailabilityBlocks(propertyId: number): Promise
   }))
 }
 
+export type CreateAvailabilityBlockResult =
+  | { status: "success"; block: AvailabilityBlock }
+  | { status: "property_not_found" }
+  | { status: "active_bookings"; bookings: Array<{ id: number; checkIn: string; checkOut: string }> }
+
+// Creates a block unless an active booking overlaps it. "Active" is any status other than
+// 'cancelled', the same definition the capacity check uses. A block [start, end) and a
+// booking [check_in, check_out) overlap when start < check_out AND end > check_in, the
+// mirror of the test createBookingTransaction applies to blocks. The check and the INSERT
+// run in one transaction that first takes the same property row lock as
+// createBookingTransaction, so a booking and a block for the same dates cannot both succeed.
 export async function createPropertyAvailabilityBlock(
   propertyId: number,
   startDate: string,
   endDate: string,
   reason: string | null,
   createdBy: number
-): Promise<AvailabilityBlock> {
-  const result = await pool.query(
-    `INSERT INTO property_availability_blocks (property_id, start_date, end_date, reason, created_by)
-     VALUES ($1, $2, $3, $4, $5)
-     RETURNING
-       id,
-       property_id,
-       TO_CHAR(start_date, 'YYYY-MM-DD') AS start_date,
-       TO_CHAR(end_date, 'YYYY-MM-DD') AS end_date,
-       reason,
-       created_by,
-       created_at,
-       updated_at`,
-    [propertyId, startDate, endDate, reason, createdBy]
-  )
+): Promise<CreateAvailabilityBlockResult> {
+  const client = await pool.connect()
 
-  const row = result.rows[0]
-  return {
-    id: Number(row.id),
-    propertyId: Number(row.property_id),
-    startDate: row.start_date,
-    endDate: row.end_date,
-    reason: row.reason,
-    createdBy: Number(row.created_by),
-    createdAt: new Date(row.created_at),
-    updatedAt: new Date(row.updated_at),
+  try {
+    await client.query("BEGIN")
+
+    const propRes = await client.query(
+      `SELECT id FROM properties WHERE id = $1 FOR UPDATE`,
+      [propertyId]
+    )
+    if (propRes.rows.length === 0) {
+      await client.query("ROLLBACK")
+      return { status: "property_not_found" }
+    }
+
+    const conflictRes = await client.query(
+      `SELECT
+         id,
+         TO_CHAR(check_in, 'YYYY-MM-DD') AS check_in,
+         TO_CHAR(check_out, 'YYYY-MM-DD') AS check_out
+       FROM bookings
+       WHERE property_id = $1
+         AND status != 'cancelled'
+         AND check_in < $3
+         AND check_out > $2
+       ORDER BY check_in ASC, id ASC`,
+      [propertyId, startDate, endDate]
+    )
+    if (conflictRes.rows.length > 0) {
+      await client.query("ROLLBACK")
+      return {
+        status: "active_bookings",
+        bookings: conflictRes.rows.map(row => ({
+          id: Number(row.id),
+          checkIn: row.check_in,
+          checkOut: row.check_out,
+        })),
+      }
+    }
+
+    const result = await client.query(
+      `INSERT INTO property_availability_blocks (property_id, start_date, end_date, reason, created_by)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING
+         id,
+         property_id,
+         TO_CHAR(start_date, 'YYYY-MM-DD') AS start_date,
+         TO_CHAR(end_date, 'YYYY-MM-DD') AS end_date,
+         reason,
+         created_by,
+         created_at,
+         updated_at`,
+      [propertyId, startDate, endDate, reason, createdBy]
+    )
+    await client.query("COMMIT")
+
+    const row = result.rows[0]
+    return {
+      status: "success",
+      block: {
+        id: Number(row.id),
+        propertyId: Number(row.property_id),
+        startDate: row.start_date,
+        endDate: row.end_date,
+        reason: row.reason,
+        createdBy: Number(row.created_by),
+        createdAt: new Date(row.created_at),
+        updatedAt: new Date(row.updated_at),
+      },
+    }
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined)
+    throw error
+  } finally {
+    client.release()
   }
 }
 
