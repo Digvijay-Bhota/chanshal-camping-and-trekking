@@ -266,6 +266,16 @@ export async function updatePaymentRecord(
   return mapRowToPayment(result.rows[0])
 }
 
+// Thrown by capturePaymentAndConfirmBooking when the booking can no longer be confirmed
+// because it was cancelled (or its payment was already refunded). The message is the same
+// as before; the class lets callers tell this case apart from a genuine failure.
+export class BookingNotConfirmableError extends Error {
+  constructor(bookingStatus: string, bookingPaymentStatus: string) {
+    super(`Invalid transition: booking is already ${bookingStatus} / ${bookingPaymentStatus}`)
+    this.name = "BookingNotConfirmableError"
+  }
+}
+
 export async function capturePaymentAndConfirmBooking(
   paymentId: number,
   bookingId: number,
@@ -283,7 +293,7 @@ export async function capturePaymentAndConfirmBooking(
 
     const { status: bStatus, payment_status: pStatus } = bookingCheck.rows[0]
     if (bStatus === "cancelled" || pStatus === "refunded") {
-      throw new Error(`Invalid transition: booking is already ${bStatus} / ${pStatus}`)
+      throw new BookingNotConfirmableError(bStatus, pStatus)
     }
 
     const paymentRes = await client.query<PaymentRow>(
@@ -339,6 +349,9 @@ export async function capturePaymentAndConfirmBooking(
   }
 }
 
+// Atomically marks a payment failed. The settled-state guard lives in the UPDATE itself (no
+// read-then-write race): a payment that is captured or in any refund state is never touched.
+// Returns null when no row was updated (unknown id, or payment already settled).
 export async function markPaymentFailed(
   paymentId: number,
   errorMessage: string | null,
@@ -350,6 +363,7 @@ export async function markPaymentFailed(
           error_message = $2,
           updated_at = NOW()
       WHERE id = $1
+        AND status NOT IN ('captured', 'refunded', 'refund_pending', 'refund_failed')
       RETURNING
         id,
         booking_id,
@@ -499,6 +513,107 @@ export async function prepareRefundTransaction(
       status: "ready",
       payment,
       bookingId: Number(bookingRow.id),
+    }
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {})
+    throw error
+  } finally {
+    client.release()
+  }
+}
+
+export type ClaimCancelledBookingRefundResult =
+  | {
+      // This caller now owns the refund: payment is refund_pending in the DB.
+      status: "ready"
+      payment: Payment
+      // payments.status before the claim. "refund_failed" means a previous attempt may
+      // have reached the gateway, so the executor must check the gateway first.
+      previousStatus: string
+    }
+  | { status: "already_handled"; paymentStatus: string }
+  | { status: "booking_not_cancelled" }
+  | { status: "payment_not_found" }
+  | { status: "payment_id_mismatch" }
+
+// A real, signature-verified gateway payment arrived for a booking that is already
+// cancelled. Atomically (booking row locked, then payment row locked, same order as
+// prepareRefundTransaction) record the gateway payment id on the payment and move it to
+// refund_pending, WITHOUT touching the booking. Exactly one concurrent caller gets
+// "ready"; everyone else sees refund_pending / refunded and gets "already_handled".
+export async function claimRefundForCancelledBookingPayment(
+  paymentId: number,
+  bookingId: number,
+  providerPaymentId: string,
+  providerSignature: string,
+): Promise<ClaimCancelledBookingRefundResult> {
+  const client = await pool.connect()
+  try {
+    await client.query("BEGIN")
+
+    const bookingRes = await client.query<{ status: string; payment_status: string }>(
+      `SELECT status, payment_status FROM bookings WHERE id = $1 FOR UPDATE`,
+      [bookingId],
+    )
+    if (bookingRes.rows.length === 0) {
+      await client.query("ROLLBACK")
+      return { status: "payment_not_found" }
+    }
+
+    const paymentRes = await client.query<PaymentRow>(
+      `
+        SELECT
+          id, booking_id, user_id, provider, provider_payment_id, provider_order_id,
+          provider_signature, amount, currency, status, payment_method, error_message,
+          created_at, updated_at
+        FROM payments
+        WHERE id = $1 AND booking_id = $2
+        FOR UPDATE
+      `,
+      [paymentId, bookingId],
+    )
+    if (paymentRes.rows.length === 0) {
+      await client.query("ROLLBACK")
+      return { status: "payment_not_found" }
+    }
+
+    const payment = mapRowToPayment(paymentRes.rows[0])
+
+    if (payment.status === "refunded" || payment.status === "refund_pending") {
+      await client.query("ROLLBACK")
+      return { status: "already_handled", paymentStatus: payment.status }
+    }
+
+    const booking = bookingRes.rows[0]
+    if (booking.status !== "cancelled" && booking.payment_status !== "refunded") {
+      await client.query("ROLLBACK")
+      return { status: "booking_not_cancelled" }
+    }
+
+    // Never refund a different gateway payment id than the one we stored earlier.
+    if (payment.providerPaymentId && payment.providerPaymentId !== providerPaymentId) {
+      await client.query("ROLLBACK")
+      return { status: "payment_id_mismatch" }
+    }
+
+    await client.query(
+      `
+        UPDATE payments
+        SET status = 'refund_pending',
+            provider_payment_id = $2,
+            provider_signature = $3,
+            updated_at = NOW()
+        WHERE id = $1
+      `,
+      [payment.id, providerPaymentId, providerSignature],
+    )
+
+    await client.query("COMMIT")
+
+    return {
+      status: "ready",
+      payment: { ...payment, providerPaymentId, providerSignature, status: "refund_pending" },
+      previousStatus: payment.status,
     }
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {})
