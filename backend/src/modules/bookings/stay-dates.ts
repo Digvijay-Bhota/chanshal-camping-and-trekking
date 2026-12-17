@@ -4,6 +4,23 @@
 const DAY_MS = 24 * 60 * 60 * 1000
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
+export const MAX_STAY_NIGHTS = 30
+export const MAX_STAY_ERROR = `Stays are limited to ${MAX_STAY_NIGHTS} nights`
+
+const INDIA_DATE = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kolkata",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+})
+
+// "Today" as a YYYY-MM-DD string in India (IST, UTC+5:30), regardless of the server's timezone.
+export function todayInIndia(now: Date = new Date()): string {
+  const parts = INDIA_DATE.formatToParts(now)
+  const get = (type: string) => parts.find((p) => p.type === type)?.value
+  return `${get("year")}-${get("month")}-${get("day")}`
+}
+
 function parseIsoDateUtc(value: string): number | null {
   if (!ISO_DATE.test(value)) return null
   const ms = Date.parse(`${value}T00:00:00Z`)
@@ -47,6 +64,7 @@ export function resolveStay(input: StayInput): ResolvedStay {
 
   if (!hasCheckOut) {
     const nights = input.days as number
+    if (nights > MAX_STAY_NIGHTS) return { ok: false, error: MAX_STAY_ERROR }
     const checkOut = new Date(inMs + nights * DAY_MS).toISOString().slice(0, 10)
     return { ok: true, checkOut, nights }
   }
@@ -59,6 +77,7 @@ export function resolveStay(input: StayInput): ResolvedStay {
   if (nights === null) {
     return { ok: false, error: "Check-out date must be after check-in date" }
   }
+  if (nights > MAX_STAY_NIGHTS) return { ok: false, error: MAX_STAY_ERROR }
   if (hasDays && input.days !== nights) {
     return {
       ok: false,

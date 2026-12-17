@@ -32,7 +32,7 @@ import {
   updateUserPhone,
 } from "./modules/users/user.repository"
 import { hashPassword, verifyPassword } from "./modules/users/password.util"
-import { resolveStay } from "./modules/bookings/stay-dates"
+import { resolveStay, todayInIndia } from "./modules/bookings/stay-dates"
 import { signAuthToken } from "./modules/auth/auth.util"
 import {
   requireAuth,
@@ -692,11 +692,7 @@ app.get("/api/camps/:id/availability", async (req: Request, res: Response) => {
     return res.status(400).json({ message: "Invalid check-in date" })
   }
 
-  const now = new Date()
-  const todayYear = now.getFullYear()
-  const todayMonth = String(now.getMonth() + 1).padStart(2, "0")
-  const todayDay = String(now.getDate()).padStart(2, "0")
-  const todayStr = `${todayYear}-${todayMonth}-${todayDay}`
+  const todayStr = todayInIndia()
 
   if (checkInStr < todayStr) {
     return res
@@ -714,12 +710,11 @@ app.get("/api/camps/:id/availability", async (req: Request, res: Response) => {
       .json({ message: "Days must be a positive integer" })
   }
 
-  const inDate = new Date(inYear, inMonth - 1, inDay)
-  inDate.setDate(inDate.getDate() + daysNum)
-  const outYear = inDate.getFullYear()
-  const outMonth = String(inDate.getMonth() + 1).padStart(2, "0")
-  const outDay = String(inDate.getDate()).padStart(2, "0")
-  const checkOutStr = `${outYear}-${outMonth}-${outDay}`
+  const stay = resolveStay({ checkIn: checkInStr, days: daysNum })
+  if (!stay.ok) {
+    return res.status(400).json({ message: stay.error })
+  }
+  const checkOutStr = stay.checkOut
 
   try {
     const property = await findPropertyById(propId)
@@ -806,11 +801,9 @@ app.get("/api/properties/:id/availability", async (req: Request, res: Response) 
     return res.status(400).json({ message: "checkOut must be after checkIn" })
   }
 
-  // Prevent unreasonable date ranges
-  const diffTime = outDateObj.getTime() - inDateObj.getTime()
-  const diffDays = diffTime / (1000 * 60 * 60 * 24)
-  if (diffDays > 365) {
-    return res.status(400).json({ message: "Date range cannot exceed 365 days" })
+  const stay = resolveStay({ checkIn: checkInStr, checkOut: checkOutStr })
+  if (!stay.ok) {
+    return res.status(400).json({ message: stay.error })
   }
 
   try {
@@ -900,11 +893,7 @@ app.post(
       return res.status(400).json({ message: "Invalid check-in date" })
     }
 
-    const now = new Date()
-    const todayYear = now.getFullYear()
-    const todayMonth = String(now.getMonth() + 1).padStart(2, "0")
-    const todayDay = String(now.getDate()).padStart(2, "0")
-    const todayStr = `${todayYear}-${todayMonth}-${todayDay}`
+    const todayStr = todayInIndia()
 
     if (checkInStr < todayStr) {
       return res

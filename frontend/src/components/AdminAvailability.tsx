@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react"
 import toast from "react-hot-toast"
 import { Calendar, RefreshCw } from "lucide-react"
+import { addDaysToDateString, todayInIndia } from "../utils/date"
 
 // We define minimal Property type to avoid circular dependencies if needed, or import from AdminProperties
 interface Property {
@@ -31,19 +32,11 @@ export default function AdminAvailability() {
   const [selectedPropertyId, setSelectedPropertyId] = useState<string>("")
 
   // Set default dates: today to today + 30 days
-  const getLocalDateString = (d: Date) => {
-    const year = d.getFullYear()
-    const month = String(d.getMonth() + 1).padStart(2, "0")
-    const day = String(d.getDate()).padStart(2, "0")
-    return `${year}-${month}-${day}`
-  }
+  const todayStr = todayInIndia()
+  const thirtyDaysLaterStr = addDaysToDateString(todayStr, 30)
 
-  const today = new Date()
-  const thirtyDaysLater = new Date(today)
-  thirtyDaysLater.setDate(thirtyDaysLater.getDate() + 30)
-
-  const [startDate, setStartDate] = useState(getLocalDateString(today))
-  const [endDate, setEndDate] = useState(getLocalDateString(thirtyDaysLater))
+  const [startDate, setStartDate] = useState(todayStr)
+  const [endDate, setEndDate] = useState(thirtyDaysLaterStr)
 
   const [loading, setLoading] = useState(false)
   const [availability, setAvailability] = useState<AvailabilityResponse | null>(null)
