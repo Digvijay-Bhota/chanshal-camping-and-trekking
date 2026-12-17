@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "build": "node node_modules/typescript/lib/tsc.js",
-    "start": "node dist/server.js"
+    "start": "node dist/server.js",
+    "test": "jest --runInBand"
   },
   "keywords": [
     "camping",
@@ -17,6 +18,7 @@
   "license": "UNLICENSED",
   "dependencies": {
     "@types/bcryptjs": "^2.4.6",
+    "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
@@ -31,10 +33,12 @@
     "jsonwebtoken": "^9.0.3",
     "pg": "^8.16.3",
     "razorpay": "^2.9.8",
-    "typescript": "^5.9.3",
-    "@types/cookie-parser": "^1.4.10"
+    "typescript": "^5.9.3"
   },
   "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
     "ts-node-dev": "^2.0.0"
   },
   "overrides": {
