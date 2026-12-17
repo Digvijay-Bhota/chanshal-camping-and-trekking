@@ -43,7 +43,6 @@ function book(user: TestUser, propertyId: number, checkIn: string, checkOut: str
     checkIn,
     checkOut,
     guests: 1,
-    days: 2,
   })
 }
 
@@ -114,6 +113,31 @@ describe("createBookingTransaction", () => {
     // Check-in on A's check-out date does not overlap.
     const b = await book(second, propertyId, "2031-03-12", "2031-03-14")
     expect(b.status).toBe("success")
+  })
+
+  it("charges price x guests x nights for a 10-night stay", async () => {
+    const propertyId = await createProperty(5) // price_per_night = 1000
+    const user = await createUser()
+
+    const result = await createBookingTransaction({
+      userId: user.id,
+      propertyId,
+      phone: user.phone,
+      checkIn: "2031-05-01",
+      checkOut: "2031-05-11",
+      guests: 3,
+    })
+
+    expect(result.status).toBe("success")
+    if (result.status !== "success") return
+    expect(result.booking.totalAmount).toBe(1000 * 3 * 10)
+  })
+
+  it("rejects a checkOut that is not after checkIn instead of pricing it", async () => {
+    const propertyId = await createProperty(1)
+    const user = await createUser()
+    await expect(book(user, propertyId, "2031-05-10", "2031-05-10")).rejects.toThrow()
+    expect(await countActiveBookings(propertyId)).toBe(0)
   })
 
   it("returns availability_blocked when the stay overlaps a blocked range", async () => {
