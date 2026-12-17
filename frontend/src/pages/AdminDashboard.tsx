@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react"
 import toast from "react-hot-toast"
 import { CheckCircle, XCircle, Clock, ShieldCheck, RefreshCw } from "lucide-react"
 import AdminAvailability from "../components/AdminAvailability"
+import SamplePriceTag from "../components/SamplePriceTag"
 
 export interface AdminBooking {
   id: number
@@ -444,6 +445,7 @@ function AdminDashboard() {
                         {/* TOTAL AMOUNT */}
                         <td className="py-4 px-4 font-semibold text-gray-900 dark:text-white">
                           ₹{b.totalAmount}
+                          <SamplePriceTag />
                         </td>
 
                         {/* RESERVATION STATUS */}
@@ -575,7 +577,7 @@ function AdminDashboard() {
                     </div>
                     <div>
                       <span className="text-gray-500">Total Amount:</span>
-                      <p className="dark:text-white font-medium">₹{detailsData.totalAmount}</p>
+                      <p className="dark:text-white font-medium">₹{detailsData.totalAmount}<SamplePriceTag /></p>
                     </div>
                     <div>
                       <span className="text-gray-500">Status:</span>

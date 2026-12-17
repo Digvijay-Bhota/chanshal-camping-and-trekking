@@ -4,6 +4,7 @@ import toast from "react-hot-toast"
 import { motion } from "framer-motion"
 import { useAuth } from "../context/AuthContext"
 import { MAX_STAY_NIGHTS, addDaysToDateString, todayInIndia } from "../utils/date"
+import SamplePriceTag from "../components/SamplePriceTag"
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "")
 
@@ -378,10 +379,10 @@ function Booking() {
 
           <h1 className="text-3xl font-bold">{camp.name}</h1>
           <p className="mt-2">📍 {camp.location}</p>
-          <p>⭐ {camp.rating}</p>
 
           <p className="text-green-500 text-xl font-bold">
             ₹{camp.price}
+            <SamplePriceTag />
           </p>
 
           {/* 📝 FORM */}
@@ -517,7 +518,7 @@ function Booking() {
 
             <div className="flex justify-between text-lg font-bold">
               <span>Total</span>
-              <span className="text-green-500">₹ {total}</span>
+              <span className="text-green-500">₹ {total}<SamplePriceTag /></span>
             </div>
 
             <button

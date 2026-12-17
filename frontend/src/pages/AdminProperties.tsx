@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react"
 import toast from "react-hot-toast"
-import { Plus, Edit3, Power, MapPin, Star, RefreshCw, X, ShieldCheck, PowerOff } from "lucide-react"
+import { Plus, Edit3, Power, MapPin, RefreshCw, X, ShieldCheck, PowerOff } from "lucide-react"
+import SamplePriceTag from "../components/SamplePriceTag"
 
 export interface Property {
   id: number
@@ -334,12 +335,6 @@ function AdminProperties() {
                           </span>
                         )}
                       </div>
-
-                      {/* RATING BADGE */}
-                      <div className="absolute top-3 right-3 bg-white/90 dark:bg-gray-900/90 text-gray-900 dark:text-white text-xs px-2 py-1 rounded-lg font-semibold shadow-md flex items-center gap-1">
-                        <Star size={12} className="fill-amber-400 text-amber-400" />
-                        {p.rating}
-                      </div>
                     </div>
 
                     {/* CONTENT */}
@@ -365,7 +360,7 @@ function AdminProperties() {
                       )}
 
                       <div className="pt-2 text-lg font-extrabold text-green-600 dark:text-green-400">
-                        ₹{p.pricePerNight} <span className="text-xs font-normal text-gray-500 dark:text-gray-400">/ night</span>
+                        ₹{p.pricePerNight}<SamplePriceTag /> <span className="text-xs font-normal text-gray-500 dark:text-gray-400">/ night</span>
                       </div>
                     </div>
                   </div>
@@ -467,7 +462,7 @@ function AdminProperties() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1">
-                      Price per Night (₹) *
+                      Price per Night (₹) *<SamplePriceTag />
                     </label>
                     <input
                       type="number"
@@ -604,7 +599,7 @@ function AdminProperties() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1">
-                      Price per Night (₹) *
+                      Price per Night (₹) *<SamplePriceTag />
                     </label>
                     <input
                       type="number"

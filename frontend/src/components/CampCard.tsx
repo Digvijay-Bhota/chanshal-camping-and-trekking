@@ -2,6 +2,7 @@ import { motion, type Variants } from "framer-motion"
 import { Link } from "react-router-dom"
 import { useState } from "react"
 import type { Camp } from "../pages/Home"
+import SamplePriceTag from "./SamplePriceTag"
 
 const cardVariants: Variants = {
   hidden: { opacity: 0, y: 40 },
@@ -42,11 +43,6 @@ function CampCard({ camp }: { camp: Camp }) {
 
         {/* 🌑 GRADIENT */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-70" />
-
-        {/* ⭐ RATING */}
-        <div className="absolute top-3 right-3 bg-white/90 dark:bg-gray-900/90 text-sm px-2 py-1 rounded-lg font-semibold">
-          ⭐ {camp.rating}
-        </div>
       </div>
 
       {/* 📦 CONTENT */}
@@ -64,6 +60,7 @@ function CampCard({ camp }: { camp: Camp }) {
 
           <span className="text-green-500 font-bold text-lg">
             ₹{camp.price}
+            <SamplePriceTag />
           </span>
 
           <Link to={`/booking/${camp.id}`}>

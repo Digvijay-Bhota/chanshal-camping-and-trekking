@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react"
 import toast from "react-hot-toast"
 import { useAuth } from "../context/AuthContext"
+import SamplePriceTag from "../components/SamplePriceTag"
 
 type Camp = {
   name: string
@@ -280,6 +281,7 @@ function MyBookings() {
 
       <h2 className="text-green-500 font-bold mb-6 text-lg">
         Total Spent: ₹ {formatCurrency(totalSpent)}
+        <SamplePriceTag />
       </h2>
 
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -398,6 +400,7 @@ function MyBookings() {
                     <span className="text-xs text-gray-500 dark:text-gray-300 uppercase font-semibold">Total</span>
                     <span className="text-green-500 dark:text-green-400 font-bold text-lg">
                       ₹ {formatCurrency(b.total)}
+                      <SamplePriceTag />
                     </span>
                   </div>
 
