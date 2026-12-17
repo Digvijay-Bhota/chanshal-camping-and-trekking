@@ -11,6 +11,8 @@ export type Booking = {
   totalAmount: number
   status: string
   paymentStatus: string
+  /** Phone entered at booking time; null for bookings made before migration 008. */
+  contactPhone: string | null
   createdAt?: Date
   updatedAt?: Date
 }
@@ -35,6 +37,7 @@ export type BookingRow = {
   total_amount: number | string
   status: string
   payment_status: string
+  contact_phone?: string | null
   created_at?: Date | string | null
   updated_at?: Date | string | null
 }
@@ -63,6 +66,7 @@ function mapRowToBooking(row: BookingRow): Booking {
     totalAmount: Number(row.total_amount),
     status: row.status,
     paymentStatus: row.payment_status || "unpaid",
+    contactPhone: row.contact_phone ?? null,
     createdAt: row.created_at ? new Date(row.created_at) : undefined,
     updatedAt: row.updated_at ? new Date(row.updated_at) : undefined,
   }
@@ -102,6 +106,7 @@ export async function createBooking(
         total_amount,
         status,
         payment_status,
+        contact_phone,
         created_at,
         updated_at
     `,
@@ -123,6 +128,7 @@ export async function findAllBookings(): Promise<Booking[]> {
       total_amount,
       status,
       payment_status,
+      contact_phone,
       created_at,
       updated_at
     FROM bookings
@@ -147,6 +153,7 @@ export async function findBookingById(
         total_amount,
         status,
         payment_status,
+        contact_phone,
         created_at,
         updated_at
       FROM bookings
@@ -189,6 +196,7 @@ export async function findBookingsByUserId(
         total_amount,
         status,
         payment_status,
+        contact_phone,
         created_at,
         updated_at
       FROM bookings
@@ -266,6 +274,7 @@ export async function findOverlappingBooking(
         total_amount,
         status,
         payment_status,
+        contact_phone,
         created_at,
         updated_at
       FROM bookings
@@ -305,6 +314,7 @@ export async function findRecentDuplicateBooking(
         total_amount,
         status,
         payment_status,
+        contact_phone,
         created_at,
         updated_at
       FROM bookings
@@ -373,17 +383,34 @@ export async function createBookingTransaction(
     }
     const userRow = userRes.rows[0]
 
-    // 2. Update user phone if needed
+    // 2. Remember the phone on the user only when it is safe: the user has none and no
+    // other account uses it. users.phone is UNIQUE, so another account's number (or a
+    // concurrent claim of the same number) must never fail the booking; the number the
+    // customer entered is always kept on the booking itself (contact_phone).
     const trimmedPhone = input.phone.trim()
-    if (trimmedPhone && trimmedPhone !== userRow.phone) {
-      await client.query(
-        `
-          UPDATE users
-          SET phone = $2, updated_at = NOW()
-          WHERE id = $1
-        `,
-        [input.userId, trimmedPhone],
-      )
+    if (trimmedPhone && !userRow.phone) {
+      await client.query("SAVEPOINT claim_user_phone")
+      try {
+        await client.query(
+          `
+            UPDATE users
+            SET phone = $2, updated_at = NOW()
+            WHERE id = $1
+              AND phone IS NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM users other WHERE other.phone = $2 AND other.id <> $1
+              )
+          `,
+          [input.userId, trimmedPhone],
+        )
+        await client.query("RELEASE SAVEPOINT claim_user_phone")
+      } catch (err) {
+        if ((err as { code?: string }).code !== "23505") {
+          throw err
+        }
+        // Lost a race for the number: keep the booking, leave users.phone unset.
+        await client.query("ROLLBACK TO SAVEPOINT claim_user_phone")
+      }
     }
 
     // 3. Check property exists & lock property row to serialize concurrent booking attempts for this camp
@@ -452,9 +479,10 @@ export async function createBookingTransaction(
           guests,
           total_amount,
           status,
-          payment_status
+          payment_status,
+          contact_phone
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, 'unpaid')
+        VALUES ($1, $2, $3, $4, $5, $6, $7, 'unpaid', $8)
         RETURNING
           id,
           user_id,
@@ -465,6 +493,7 @@ export async function createBookingTransaction(
           total_amount,
           status,
           payment_status,
+          contact_phone,
           created_at,
           updated_at
       `,
@@ -476,6 +505,7 @@ export async function createBookingTransaction(
         input.guests,
         totalAmount,
         "pending",
+        trimmedPhone || null,
       ],
     )
 
@@ -623,7 +653,7 @@ export async function findAllBookingsWithDetails(filters?: BookingFilters): Prom
       b.updated_at,
       u.name AS user_name,
       u.email AS user_email,
-      u.phone AS user_phone,
+      COALESCE(b.contact_phone, u.phone) AS user_phone,
       p.name AS property_name,
       p.location AS property_location,
       p.price_per_night AS property_price,
@@ -674,6 +704,7 @@ export async function updateBookingStatus(
         total_amount,
         status,
         payment_status,
+        contact_phone,
         created_at,
         updated_at
     `,

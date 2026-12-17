@@ -468,14 +468,33 @@ app.post("/api/users/register", authLimiter, async (req: Request, res: Response)
       return res.status(409).json({ message: "Email already registered" })
     }
 
+    if (trimmedPhone && (await findUserByPhone(trimmedPhone))) {
+      return res.status(409).json({ message: "Phone number already registered" })
+    }
+
     const passwordHash = await hashPassword(password)
 
-    const user = await createUser({
-      name: trimmedName,
-      email: trimmedEmail,
-      phone: trimmedPhone,
-      passwordHash,
-    })
+    let user
+    try {
+      user = await createUser({
+        name: trimmedName,
+        email: trimmedEmail,
+        phone: trimmedPhone,
+        passwordHash,
+      })
+    } catch (error) {
+      // A concurrent signup can win the race between the checks above and the insert.
+      const pgError = error as { code?: string; constraint?: string }
+      if (pgError.code === "23505") {
+        if (pgError.constraint === "users_phone_key") {
+          return res.status(409).json({ message: "Phone number already registered" })
+        }
+        if (pgError.constraint === "users_email_key") {
+          return res.status(409).json({ message: "Email already registered" })
+        }
+      }
+      throw error
+    }
 
     const token = signAuthToken(user.id, user.role)
     res.cookie("auth_token", token, COOKIE_OPTIONS)
@@ -1053,7 +1072,7 @@ app.get(
         return {
           id: b.id,
           name: user.name,
-          phone: user.phone || "",
+          phone: b.contactPhone ?? user.phone ?? "",
           date: b.checkIn,
           people: b.guests,
           days,
