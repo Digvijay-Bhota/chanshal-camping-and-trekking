@@ -1,4 +1,5 @@
 import { pool } from "../../db"
+import { nightsBetween } from "./stay-dates"
 
 export type Booking = {
   id: number
@@ -334,7 +335,6 @@ export type CreateBookingTransactionInput = {
   checkIn: string
   checkOut: string
   guests: number
-  days: number
 }
 
 export type CreateBookingTransactionResult =
@@ -348,6 +348,11 @@ export type CreateBookingTransactionResult =
 export async function createBookingTransaction(
   input: CreateBookingTransactionInput,
 ): Promise<CreateBookingTransactionResult> {
+  const nights = nightsBetween(input.checkIn, input.checkOut)
+  if (nights === null) {
+    throw new Error("checkOut must be a valid date after checkIn")
+  }
+
   const client = await pool.connect()
 
   try {
@@ -435,7 +440,7 @@ export async function createBookingTransaction(
     }
 
     // 5. Booking INSERT
-    const totalAmount = pricePerNight * input.guests * input.days
+    const totalAmount = pricePerNight * input.guests * nights
 
     const insertRes = await client.query<BookingRow>(
       `

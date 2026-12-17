@@ -32,6 +32,7 @@ import {
   updateUserPhone,
 } from "./modules/users/user.repository"
 import { hashPassword, verifyPassword } from "./modules/users/password.util"
+import { resolveStay } from "./modules/bookings/stay-dates"
 import { signAuthToken } from "./modules/auth/auth.util"
 import {
   requireAuth,
@@ -906,51 +907,24 @@ app.post(
         .json({ message: "Guests must be a positive integer" })
     }
 
-    if (days === undefined || days === null) {
-      return res
-        .status(400)
-        .json({ message: "Days must be a positive integer" })
-    }
-    const daysNum = Number(days)
-    if (!Number.isInteger(daysNum) || daysNum < 1) {
-      return res
-        .status(400)
-        .json({ message: "Days must be a positive integer" })
-    }
-
-    let checkOutStr = ""
+    let rawOutStr: string | null = null
     if (checkOut !== undefined && checkOut !== null && String(checkOut).trim() !== "") {
-      const rawOutStr = String(checkOut).trim().split("T")[0]
+      rawOutStr = String(checkOut).trim().split("T")[0]
       if (!dateRegex.test(rawOutStr)) {
         return res.status(400).json({ message: "Invalid check-out date" })
       }
-
-      const [outYear, outMonth, outDay] = rawOutStr.split("-").map(Number)
-      const outDateObj = new Date(outYear, outMonth - 1, outDay)
-      if (
-        isNaN(outDateObj.getTime()) ||
-        outDateObj.getFullYear() !== outYear ||
-        outDateObj.getMonth() !== outMonth - 1 ||
-        outDateObj.getDate() !== outDay
-      ) {
-        return res.status(400).json({ message: "Invalid check-out date" })
-      }
-
-      if (rawOutStr <= checkInStr) {
-        return res
-          .status(400)
-          .json({ message: "Check-out date must be after check-in date" })
-      }
-
-      checkOutStr = rawOutStr
-    } else {
-      const inDate = new Date(inYear, inMonth - 1, inDay)
-      inDate.setDate(inDate.getDate() + daysNum)
-      const outYear = inDate.getFullYear()
-      const outMonth = String(inDate.getMonth() + 1).padStart(2, "0")
-      const outDay = String(inDate.getDate()).padStart(2, "0")
-      checkOutStr = `${outYear}-${outMonth}-${outDay}`
     }
+
+    const stay = resolveStay({
+      checkIn: checkInStr,
+      checkOut: rawOutStr,
+      days: days === undefined || days === null || days === "" ? null : Number(days),
+    })
+    if (!stay.ok) {
+      return res.status(400).json({ message: stay.error })
+    }
+    const checkOutStr = stay.checkOut
+    const nights = stay.nights
 
     try {
       const property = await findPropertyById(propId)
@@ -958,7 +932,7 @@ app.post(
         return res.status(404).json({ message: "Camp not found" })
       }
 
-      const totalAmount = property.pricePerNight * guestsNum * daysNum
+      const totalAmount = property.pricePerNight * guestsNum * nights
 
       const duplicateBooking = await findRecentDuplicateBooking(
         userId,
@@ -981,7 +955,6 @@ app.post(
         checkIn: checkInStr,
         checkOut: checkOutStr,
         guests: guestsNum,
-        days: daysNum,
       })
 
       if (result.status === "user_not_found") {
@@ -1021,7 +994,7 @@ app.post(
           phone: phone.trim(),
           date: dbBooking.checkIn,
           people: dbBooking.guests,
-          days: daysNum,
+          days: nights,
           total: dbBooking.totalAmount,
         },
       })
