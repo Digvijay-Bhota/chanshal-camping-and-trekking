@@ -623,6 +623,45 @@ export async function claimRefundForCancelledBookingPayment(
   }
 }
 
+// A refund claim (refund_pending) that has not been touched for this long is assumed to
+// have been abandoned by a crashed or failed refund attempt.
+export const STALE_REFUND_PENDING_MINUTES = 15
+
+// Takes over refund_pending payments whose updated_at is older than `staleMinutes`, like a
+// lease: ONE conditional UPDATE sets updated_at = NOW() and returns the rows it won. Because
+// the row is no longer stale afterwards, a second sweep (or a refund that is still running
+// and later writes its own result) cannot take the same payment in the same window.
+// FOR UPDATE SKIP LOCKED makes concurrent sweeps skip rows another one is already taking
+// instead of waiting on them. No migration: this only uses the existing updated_at column.
+export async function takeOverStaleRefundPayments(
+  staleMinutes: number = STALE_REFUND_PENDING_MINUTES,
+  limit: number = 50,
+): Promise<Payment[]> {
+  const res = await pool.query<PaymentRow>(
+    `
+      UPDATE payments
+      SET updated_at = NOW()
+      WHERE id IN (
+        SELECT id
+        FROM payments
+        WHERE status = 'refund_pending'
+          AND updated_at < NOW() - make_interval(mins => $1::int)
+        ORDER BY updated_at
+        LIMIT $2
+        FOR UPDATE SKIP LOCKED
+      )
+        AND status = 'refund_pending'
+        AND updated_at < NOW() - make_interval(mins => $1::int)
+      RETURNING
+        id, booking_id, user_id, provider, provider_payment_id, provider_order_id,
+        provider_signature, amount, currency, status, payment_method, error_message,
+        created_at, updated_at
+    `,
+    [staleMinutes, limit],
+  )
+  return res.rows.map(mapRowToPayment)
+}
+
 export async function recordRefundSuccess(
   paymentId: number,
   bookingId: number,
