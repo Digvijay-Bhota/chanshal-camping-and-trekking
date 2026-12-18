@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react"
+import { useLocation } from "react-router-dom"
 import Hero from "../components/Hero"
 import CampCard from "../components/CampCard"
 import { motion } from "framer-motion"
 import CampCardSkeleton from "../components/CampCardSkeleton"
 import type { PriceBasis } from "../utils/pricing"
+import Events from "../components/Events"
 const API = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "")
 
 export type Camp = {
@@ -31,6 +33,14 @@ function Home() {
   const [camps, setCamps] = useState<Camp[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const { hash } = useLocation()
+
+  // Arriving from another page via /#events: scroll once the section exists.
+  useEffect(() => {
+    if (hash === "#events") {
+      document.getElementById("events")?.scrollIntoView({ behavior: "smooth" })
+    }
+  }, [hash])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -100,6 +110,8 @@ function Home() {
         )}
 
       </div>
+
+      <Events />
     </div>
   )
 }
