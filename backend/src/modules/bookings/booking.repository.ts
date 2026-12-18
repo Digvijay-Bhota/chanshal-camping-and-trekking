@@ -74,6 +74,47 @@ function mapRowToBooking(row: BookingRow): Booking {
   }
 }
 
+// A booking that is still pending and unpaid this long after it was created is abandoned:
+// it is cancelled so the capacity it holds goes back to other guests.
+export const UNPAID_BOOKING_EXPIRY_MINUTES = 30
+
+// Cancels every stale, unpaid, pending booking and returns the ids it cancelled.
+//
+// One conditional UPDATE, no read-then-write: the state test and the change happen in the
+// same statement, so it is safe to run concurrently and repeatedly. It races correctly with
+// payment confirmation too: capturePaymentAndConfirmBooking locks the booking row first, so
+// either the payment wins (payment_status becomes 'paid' and this UPDATE re-checks the row
+// and skips it) or this wins (the payment then sees a cancelled booking and takes the
+// existing auto-refund path). created_at is compared with the database clock (NOW()), the
+// same clock that stamped it.
+export async function expireStaleBookings(): Promise<number[]> {
+  const result = await pool.query<{ id: number | string }>(
+    `
+      UPDATE bookings
+      SET status = 'cancelled',
+          updated_at = NOW()
+      WHERE status = 'pending'
+        AND payment_status = 'unpaid'
+        AND created_at < NOW() - make_interval(mins => $1::int)
+      RETURNING id
+    `,
+    [UNPAID_BOOKING_EXPIRY_MINUTES],
+  )
+
+  return result.rows.map((row) => Number(row.id))
+}
+
+// Used before availability checks and booking creation (Render may be asleep, so the timed
+// sweep cannot be relied on). A failure here must not fail the request: at worst some
+// stale booking still holds capacity until the next successful run.
+async function expireStaleBookingsBeforeCheck(): Promise<void> {
+  try {
+    await expireStaleBookings()
+  } catch (error) {
+    console.error("Failed to expire stale bookings before availability check:", error)
+  }
+}
+
 export async function createBooking(
   data: CreateBookingInput,
 ): Promise<Booking> {
@@ -264,6 +305,8 @@ export async function findOverlappingBooking(
   checkIn: string,
   checkOut: string,
 ): Promise<Booking | null> {
+  await expireStaleBookingsBeforeCheck()
+
   const result = await pool.query<BookingRow>(
     `
       SELECT
@@ -321,6 +364,9 @@ export async function createBookingTransaction(
   if (nights === null) {
     throw new Error("checkOut must be a valid date after checkIn")
   }
+
+  // Free capacity held by abandoned bookings first, outside the transaction below.
+  await expireStaleBookingsBeforeCheck()
 
   const client = await pool.connect()
 
