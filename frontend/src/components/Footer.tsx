@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom"
+import { INSTAGRAM_HANDLE, INSTAGRAM_URL } from "../config/social"
 
 function Footer() {
   const year = new Date().getFullYear()
@@ -26,6 +27,14 @@ function Footer() {
           <Link to="/my-bookings" className="hover:text-green-500">
             My Bookings
           </Link>
+          <a
+            href={INSTAGRAM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-green-500"
+          >
+            Instagram @{INSTAGRAM_HANDLE}
+          </a>
         </nav>
       </div>
 
