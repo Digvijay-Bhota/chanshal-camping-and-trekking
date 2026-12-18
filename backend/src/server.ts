@@ -748,14 +748,20 @@ app.post(
       }
 
       const newHash = await hashPassword(newPassword)
-      const updated = await updateUserPasswordHash(user.id, newHash)
-      if (!updated) {
+      const changedAtSec = await updateUserPasswordHash(user.id, newHash)
+      if (changedAtSec === null) {
         return res.status(401).json({ message: "Unauthorized" })
       }
 
-      // Re-issue the cookie for this session (same as login). Tokens are stateless, so
-      // previously issued tokens on other devices remain valid until they expire.
-      res.cookie("auth_token", signAuthToken(user.id, user.role), COOKIE_OPTIONS)
+      // The change stamped password_changed_at, so every token issued before it (other
+      // devices, stolen tokens) now fails requireAuth. Re-issue this session's token, dated
+      // with the stamp itself so it is never older than the change. The token travels only
+      // in the httpOnly cookie, not in the response body.
+      res.cookie(
+        "auth_token",
+        signAuthToken(user.id, user.role, changedAtSec),
+        COOKIE_OPTIONS,
+      )
 
       return res.status(200).json({ message: "Password changed" })
     } catch (error) {
