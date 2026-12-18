@@ -102,6 +102,17 @@ function Navbar() {
     }
   }
 
+  /* ================= EVENTS LINK ================= */
+
+  const goToEvents = () => {
+    setMobile(false)
+    if (location.pathname === "/") {
+      document.getElementById("events")?.scrollIntoView({ behavior: "smooth" })
+    } else {
+      navigate("/#events")
+    }
+  }
+
   /* ================= ACTIVE LINK ================= */
 
   const linkStyle = (path: string) =>
@@ -134,6 +145,10 @@ function Navbar() {
 
           <button onClick={() => navigate("/")} className={linkStyle("/")}>
             Home
+          </button>
+
+          <button onClick={goToEvents} className="hover:text-green-500">
+            Events
           </button>
 
           {isAuthenticated && (
@@ -252,6 +267,8 @@ function Navbar() {
         <div className="md:hidden bg-white dark:bg-gray-900 p-4 space-y-3">
 
           <button onClick={() => navigate("/")}>Home</button>
+
+          <button onClick={goToEvents}>Events</button>
 
           {isAuthenticated && (
             <button onClick={() => navigate("/my-bookings")}>
