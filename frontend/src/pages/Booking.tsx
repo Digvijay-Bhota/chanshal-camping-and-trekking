@@ -5,6 +5,7 @@ import { motion } from "framer-motion"
 import { useAuth } from "../context/AuthContext"
 import { MAX_STAY_NIGHTS, addDaysToDateString, todayInIndia } from "../utils/date"
 import SamplePriceTag from "../components/SamplePriceTag"
+import { calculateStayTotal, priceBasisLabel, type PriceBasis } from "../utils/pricing"
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "")
 
@@ -12,6 +13,7 @@ type Camp = {
   id: number
   name: string
   price: number
+  priceBasis?: PriceBasis
   location: string
   rating: number
   image: string
@@ -189,10 +191,12 @@ function Booking() {
       </div>
     )
 
-  const total =
-    camp.price *
-    Number(form.people || 1) *
-    Number(form.days || 1)
+  const total = calculateStayTotal(
+    camp.priceBasis,
+    camp.price,
+    Number(form.people || 1),
+    Number(form.days || 1),
+  )
 
   const today = todayInIndia()
   const staysTooLong = Number(form.days) > MAX_STAY_NIGHTS
@@ -382,6 +386,9 @@ function Booking() {
 
           <p className="text-green-500 text-xl font-bold">
             ₹{camp.price}
+            <span className="ml-1 text-sm font-normal text-gray-500 dark:text-gray-400">
+              {priceBasisLabel(camp.priceBasis)}
+            </span>
             <SamplePriceTag />
           </p>
 

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom"
 import { useState } from "react"
 import type { Camp } from "../pages/Home"
 import SamplePriceTag from "./SamplePriceTag"
+import { priceBasisLabel } from "../utils/pricing"
 
 const cardVariants: Variants = {
   hidden: { opacity: 0, y: 40 },
@@ -60,6 +61,9 @@ function CampCard({ camp }: { camp: Camp }) {
 
           <span className="text-green-500 font-bold text-lg">
             ₹{camp.price}
+            <span className="ml-1 text-xs font-normal text-gray-500 dark:text-gray-400">
+              {priceBasisLabel(camp.priceBasis)}
+            </span>
             <SamplePriceTag />
           </span>
 

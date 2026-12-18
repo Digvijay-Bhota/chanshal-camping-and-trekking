@@ -3,12 +3,14 @@ import Hero from "../components/Hero"
 import CampCard from "../components/CampCard"
 import { motion } from "framer-motion"
 import CampCardSkeleton from "../components/CampCardSkeleton"
+import type { PriceBasis } from "../utils/pricing"
 const API = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "")
 
 export type Camp = {
   id: number
   name: string
   price: number
+  priceBasis?: PriceBasis
   location: string
   rating: number
   image: string
