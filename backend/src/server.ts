@@ -40,6 +40,7 @@ import {
 import { hashPassword, verifyPassword } from "./modules/users/password.util"
 import { resolveStay, todayInIndia } from "./modules/bookings/stay-dates"
 import { startExpirySweep } from "./modules/bookings/expiry-sweep"
+import { startRefundRecoverySweep } from "./modules/payments/refund-recovery-sweep"
 import { signAuthToken } from "./modules/auth/auth.util"
 import {
   requireAuth,
@@ -2389,6 +2390,9 @@ if (process.env.VERCEL !== "1") {
   // Cancel pending bookings left unpaid for 30 minutes so their capacity is freed. Availability
   // checks and booking creation also do this on demand, for when Render has been asleep.
   startExpirySweep({ info: logInfo, error: logError })
+  // Recover payments stuck in refund_pending (crash mid-refund, or gateway refunded but the DB
+  // update failed) once they have been untouched for 15 minutes.
+  startRefundRecoverySweep({ info: logInfo, error: logError })
 }
 
 export default app
