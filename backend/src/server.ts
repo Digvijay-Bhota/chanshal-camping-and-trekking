@@ -3,7 +3,8 @@ import cors from "cors"
 import cookieParser from "cookie-parser"
 import rateLimit from "express-rate-limit"
 import { pool } from "./db"
-import Razorpay from "razorpay"
+import { logInfo, logError, LogContext } from "./logger"
+import { executeGatewayRefund, getRazorpayInstance } from "./modules/payments/gateway-refund"
 import {
   findAllProperties,
   findPropertyById,
@@ -398,86 +399,9 @@ export const bookingLimiter = rateLimit({
   },
 })
 
-// 📝 STRUCTURED LOGGING HELPER
-export type LogContext = {
-  route?: string
-  method?: string
-  userId?: number
-  error?: unknown
-  [key: string]: unknown
-}
-
-function sanitizeContext(context?: LogContext): Record<string, unknown> | undefined {
-  if (!context) return undefined
-
-  const sanitized: Record<string, unknown> = {}
-
-  for (const [key, value] of Object.entries(context)) {
-    const lowerKey = key.toLowerCase()
-    if (
-      lowerKey.includes("password") ||
-      lowerKey.includes("secret") ||
-      lowerKey.includes("token") ||
-      lowerKey.includes("cookie") ||
-      lowerKey.includes("signature")
-    ) {
-      sanitized[key] = "[REDACTED]"
-      continue
-    }
-
-    if (value instanceof Error) {
-      sanitized[key] = {
-        name: value.name,
-        message: value.message,
-        stack: value.stack,
-      }
-    } else {
-      sanitized[key] = value
-    }
-  }
-
-  return sanitized
-}
-
-export function logInfo(message: string, context?: LogContext): void {
-  const sanitized = sanitizeContext(context)
-  if (process.env.NODE_ENV === "production") {
-    console.log(
-      JSON.stringify({
-        level: "info",
-        timestamp: new Date().toISOString(),
-        message,
-        ...(sanitized || {}),
-      }),
-    )
-  } else {
-    if (sanitized && Object.keys(sanitized).length > 0) {
-      console.log(`ℹ️  [INFO] ${message}`, sanitized)
-    } else {
-      console.log(`ℹ️  [INFO] ${message}`)
-    }
-  }
-}
-
-export function logError(message: string, context?: LogContext): void {
-  const sanitized = sanitizeContext(context)
-  if (process.env.NODE_ENV === "production") {
-    console.error(
-      JSON.stringify({
-        level: "error",
-        timestamp: new Date().toISOString(),
-        message,
-        ...(sanitized || {}),
-      }),
-    )
-  } else {
-    if (sanitized && Object.keys(sanitized).length > 0) {
-      console.error(`🚨 [ERROR] ${message}`, sanitized)
-    } else {
-      console.error(`🚨 [ERROR] ${message}`)
-    }
-  }
-}
+// Re-exported so existing importers of these helpers from server.ts keep working.
+export { logInfo, logError }
+export type { LogContext }
 
 // 🌐 ROOT
 app.get("/", (_: Request, res: Response) => {
@@ -1312,105 +1236,6 @@ async function processFullRefundAndCancellation(
     return { status: "success", message: "Booking cancelled and payment refunded" }
   }
   return { status: "refund_failed", message: result.message }
-}
-
-// Calls Razorpay to refund `payment` in full and records the outcome in the DB.
-// The payment row must already be claimed (refund_pending) by the caller.
-// `previousStatus` is the payment status before it was claimed: when it was
-// "refund_failed" an earlier attempt may have reached the gateway, so the gateway is
-// asked first and an already-processed refund is reused instead of refunding twice.
-async function executeGatewayRefund(
-  payment: Pick<Payment, "id" | "amount" | "providerPaymentId">,
-  bookingId: number,
-  previousStatus: string,
-  routeLabel: string,
-  extra?: { receipt?: string; notes?: Record<string, string> },
-): Promise<{ status: "success"; refundId: string } | { status: "failed"; message: string }> {
-  const amountInPaise = Math.round(payment.amount * 100)
-
-  let refundId = ""
-  let rzpError: string | null = null
-
-  try {
-    const razorpay = getRazorpayInstance()
-
-    if (previousStatus === "refund_failed") {
-      const rzpPayment = await razorpay.payments.fetch(payment.providerPaymentId!)
-      if (
-        rzpPayment.refund_status === "full" ||
-        (rzpPayment.amount_refunded !== undefined && rzpPayment.amount_refunded >= amountInPaise)
-      ) {
-        const refundList = await razorpay.payments.fetchMultipleRefund(payment.providerPaymentId!)
-        const processedRefund = refundList.items?.find(
-          refund => refund.status === "processed",
-        )
-
-        if (processedRefund) {
-          refundId = processedRefund.id
-        } else {
-          throw new Error(
-            "Gateway indicated full refund but no processed refund record found",
-          )
-        }
-      }
-    }
-
-    if (!refundId) {
-      const rzpRefund = await razorpay.payments.refund(payment.providerPaymentId!, {
-        amount: amountInPaise,
-        ...(extra?.receipt ? { receipt: extra.receipt } : {}),
-        notes: {
-          bookingId: String(bookingId),
-          paymentId: String(payment.id),
-          ...(extra?.notes ?? {}),
-        },
-      })
-      refundId = rzpRefund.id
-    }
-  } catch (err: any) {
-    const errorDetails = {
-      description: err?.error?.description || err?.description,
-      code: err?.error?.code || err?.code,
-      reason: err?.error?.reason || err?.reason,
-      statusCode: err?.statusCode,
-      message: err?.error?.message || err?.message,
-    }
-
-    logError("Razorpay refund API call failed", {
-      route: routeLabel,
-      bookingId,
-      paymentId: payment.id,
-      errorDetails,
-    })
-
-    rzpError = err instanceof Error ? err.message : "Razorpay refund execution failed"
-  }
-
-  if (!rzpError && refundId) {
-    try {
-      await recordRefundSuccess(payment.id, bookingId, refundId)
-    } catch (dbErr) {
-      logError("CRITICAL RECONCILIATION ERROR: Gateway refund succeeded but DB update failed", {
-        route: routeLabel,
-        bookingId,
-        paymentId: payment.id,
-        refundId,
-        error: dbErr,
-      })
-    }
-    return { status: "success", refundId }
-  } else {
-    try {
-      await recordRefundFailure(payment.id, rzpError || "Refund failed")
-    } catch (dbErr) {
-      logError("Failed to record refund failure in DB", {
-        route: routeLabel,
-        bookingId,
-        error: dbErr,
-      })
-    }
-    return { status: "failed", message: rzpError || "Razorpay refund failed" }
-  }
 }
 
 type CancelledBookingRefundOutcome =
@@ -2266,20 +2091,6 @@ app.patch(
 /* =========================
    PAYMENTS
 ========================= */
-
-function getRazorpayInstance(): Razorpay {
-  const keyId = process.env.RAZORPAY_KEY_ID
-  const keySecret = process.env.RAZORPAY_KEY_SECRET
-
-  if (!keyId || !keyId.trim() || !keySecret || !keySecret.trim()) {
-    throw new Error("Razorpay environment variables missing")
-  }
-
-  return new Razorpay({
-    key_id: keyId.trim(),
-    key_secret: keySecret.trim(),
-  })
-}
 
 // 💳 CREATE PAYMENT ORDER (RAZORPAY)
 app.post(
