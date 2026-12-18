@@ -1,4 +1,5 @@
 import { pool } from "../../db"
+import { isPriceBasis, type PriceBasis } from "./pricing"
 
 export type Property = {
   id: number
@@ -7,6 +8,7 @@ export type Property = {
   propertyType: string
   location: string
   pricePerNight: number
+  priceBasis: PriceBasis
   rating: number
   imageUrl: string | null
   isActive: boolean
@@ -20,6 +22,7 @@ export type PropertyRow = {
   property_type: string
   location: string
   price_per_night: number | string
+  price_basis: string
   rating: number | string
   image_url: string | null
   is_active: boolean
@@ -34,6 +37,7 @@ function mapRowToProperty(row: PropertyRow): Property {
     propertyType: row.property_type,
     location: row.location,
     pricePerNight: Number(row.price_per_night),
+    priceBasis: isPriceBasis(row.price_basis) ? row.price_basis : "per_person",
     rating: Number(row.rating),
     imageUrl: row.image_url,
     isActive: Boolean(row.is_active),
@@ -50,6 +54,7 @@ export async function findAllProperties(): Promise<Property[]> {
       property_type,
       location,
       price_per_night,
+      price_basis,
       rating,
       image_url,
       is_active,
@@ -74,6 +79,7 @@ export async function findPropertyById(
         property_type,
         location,
         price_per_night,
+        price_basis,
         rating,
         image_url,
         is_active,
@@ -101,6 +107,7 @@ export async function findAllPropertiesForAdmin(): Promise<Property[]> {
       property_type,
       location,
       price_per_night,
+      price_basis,
       rating,
       image_url,
       is_active,
@@ -118,6 +125,7 @@ export type CreatePropertyInput = {
   propertyType: string
   location: string
   pricePerNight: number
+  priceBasis?: PriceBasis
   rating?: number
   imageUrl?: string | null
   capacity?: number
@@ -131,6 +139,7 @@ export async function createProperty(
   const propertyType = input.propertyType
   const location = input.location
   const pricePerNight = input.pricePerNight
+  const priceBasis = input.priceBasis ?? "per_person"
   const rating = input.rating ?? 0
   const imageUrl = input.imageUrl ?? null
   const capacity = input.capacity ?? 10
@@ -143,11 +152,12 @@ export async function createProperty(
         property_type,
         location,
         price_per_night,
+        price_basis,
         rating,
         image_url,
         capacity
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
       RETURNING
         id,
         name,
@@ -155,12 +165,13 @@ export async function createProperty(
         property_type,
         location,
         price_per_night,
+        price_basis,
         rating,
         image_url,
         is_active,
         capacity
     `,
-    [name, description, propertyType, location, pricePerNight, rating, imageUrl, capacity],
+    [name, description, propertyType, location, pricePerNight, priceBasis, rating, imageUrl, capacity],
   )
 
   return mapRowToProperty(result.rows[0])
@@ -172,6 +183,7 @@ export type UpdatePropertyInput = {
   propertyType?: string
   location?: string
   pricePerNight?: number
+  priceBasis?: PriceBasis
   rating?: number
   imageUrl?: string | null
   capacity?: number
@@ -210,6 +222,11 @@ export async function updateProperty(
     values.push(input.pricePerNight)
   }
 
+  if (input.priceBasis !== undefined) {
+    updates.push(`price_basis = $${paramIndex++}`)
+    values.push(input.priceBasis)
+  }
+
   if (input.rating !== undefined) {
     updates.push(`rating = $${paramIndex++}`)
     values.push(input.rating)
@@ -227,7 +244,7 @@ export async function updateProperty(
 
   if (updates.length === 0) {
     const res = await pool.query<PropertyRow>(
-      `SELECT id, name, description, property_type, location, price_per_night, rating, image_url, is_active, capacity FROM properties WHERE id = $1`,
+      `SELECT id, name, description, property_type, location, price_per_night, price_basis, rating, image_url, is_active, capacity FROM properties WHERE id = $1`,
       [id],
     )
     return res.rows.length > 0 ? mapRowToProperty(res.rows[0]) : null
@@ -248,6 +265,7 @@ export async function updateProperty(
       property_type,
       location,
       price_per_night,
+      price_basis,
       rating,
       image_url,
       is_active,
@@ -280,6 +298,7 @@ export async function setPropertyActive(
         property_type,
         location,
         price_per_night,
+        price_basis,
         rating,
         image_url,
         is_active,

@@ -1,6 +1,7 @@
 import { pool } from "../../db"
 import { nightsBetween } from "./stay-dates"
 import { getPeakNightlyGuests } from "../availability/occupancy"
+import { calculateStayTotal, isPriceBasis } from "../properties/pricing"
 
 export type Booking = {
   id: number
@@ -374,7 +375,7 @@ export async function createBookingTransaction(
     // 3. Check property exists & lock property row to serialize concurrent booking attempts for this camp
     const propRes = await client.query(
       `
-        SELECT id, price_per_night, capacity
+        SELECT id, price_per_night, price_basis, capacity
         FROM properties
         WHERE id = $1
         FOR UPDATE
@@ -387,7 +388,10 @@ export async function createBookingTransaction(
     }
     const pricePerNight = Number(propRes.rows[0].price_per_night)
     const capacity = Number(propRes.rows[0].capacity)
-    const totalAmount = pricePerNight * input.guests * nights
+    const priceBasis = isPriceBasis(propRes.rows[0].price_basis)
+      ? propRes.rows[0].price_basis
+      : "per_person"
+    const totalAmount = calculateStayTotal(priceBasis, pricePerNight, input.guests, nights)
 
     // 3.1 Duplicate submission check (double click / retry). It runs under the property
     // row lock taken above, so two identical concurrent requests are serialised: the

@@ -13,6 +13,7 @@ import {
   UpdatePropertyInput,
   setPropertyActive,
 } from "./modules/properties/property.repository"
+import { isPriceBasis } from "./modules/properties/pricing"
 import crypto from "crypto"
 import {
   createPaymentRecord,
@@ -794,6 +795,7 @@ app.get("/api/camps", async (_: Request, res: Response) => {
       id: property.id,
       name: property.name,
       price: property.pricePerNight,
+      priceBasis: property.priceBasis,
       location: property.location,
       rating: property.rating,
       image: property.imageUrl,
@@ -832,6 +834,7 @@ app.get("/api/camps/:id", async (req: Request, res: Response) => {
       id: property.id,
       name: property.name,
       price: property.pricePerNight,
+      priceBasis: property.priceBasis,
       location: property.location,
       rating: property.rating,
       image: property.imageUrl,
@@ -1966,6 +1969,7 @@ app.post(
       propertyType,
       location,
       pricePerNight,
+      priceBasis,
       rating,
       imageUrl,
       capacity,
@@ -1997,6 +2001,12 @@ app.post(
       return res
         .status(400)
         .json({ message: "Price per night must be a non-negative number" })
+    }
+
+    if (priceBasis !== undefined && priceBasis !== null && !isPriceBasis(priceBasis)) {
+      return res
+        .status(400)
+        .json({ message: "Price basis must be 'per_person' or 'per_room'" })
     }
 
     if (
@@ -2043,6 +2053,7 @@ app.post(
         propertyType: propertyType.trim(),
         location: location.trim(),
         pricePerNight,
+        priceBasis: priceBasis ?? undefined,
         rating: rating !== undefined && rating !== null ? rating : undefined,
         imageUrl: typeof imageUrl === "string" ? imageUrl.trim() : null,
         capacity: capacity !== undefined && capacity !== null ? capacity : undefined,
@@ -2076,6 +2087,7 @@ app.patch(
       propertyType,
       location,
       pricePerNight,
+      priceBasis,
       rating,
       imageUrl,
       capacity,
@@ -2087,6 +2099,7 @@ app.patch(
       propertyType === undefined &&
       location === undefined &&
       pricePerNight === undefined &&
+      priceBasis === undefined &&
       rating === undefined &&
       imageUrl === undefined &&
       capacity === undefined
@@ -2134,6 +2147,15 @@ app.patch(
           .json({ message: "Price per night must be a non-negative number" })
       }
       updatePayload.pricePerNight = pricePerNight
+    }
+
+    if (priceBasis !== undefined) {
+      if (!isPriceBasis(priceBasis)) {
+        return res
+          .status(400)
+          .json({ message: "Price basis must be 'per_person' or 'per_room'" })
+      }
+      updatePayload.priceBasis = priceBasis
     }
 
     if (rating !== undefined) {

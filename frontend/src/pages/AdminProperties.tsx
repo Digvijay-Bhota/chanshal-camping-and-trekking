@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react"
 import toast from "react-hot-toast"
 import { Plus, Edit3, Power, MapPin, RefreshCw, X, ShieldCheck, PowerOff } from "lucide-react"
 import SamplePriceTag from "../components/SamplePriceTag"
+import { PRICE_BASIS_OPTIONS, priceBasisLabel, type PriceBasis } from "../utils/pricing"
 
 export interface Property {
   id: number
@@ -10,6 +11,7 @@ export interface Property {
   propertyType: string
   location: string
   pricePerNight: number
+  priceBasis: PriceBasis
   rating: number
   imageUrl: string | null
   isActive: boolean
@@ -35,6 +37,7 @@ function AdminProperties() {
     propertyType: "camp",
     location: "",
     pricePerNight: 1000,
+    priceBasis: "per_person" as PriceBasis,
     rating: 4.5,
     imageUrl: "",
   })
@@ -46,6 +49,7 @@ function AdminProperties() {
     propertyType: "camp",
     location: "",
     pricePerNight: 1000,
+    priceBasis: "per_person" as PriceBasis,
     rating: 4.5,
     imageUrl: "",
   })
@@ -112,6 +116,7 @@ function AdminProperties() {
           propertyType: addForm.propertyType.trim(),
           location: addForm.location.trim(),
           pricePerNight: Number(addForm.pricePerNight),
+          priceBasis: addForm.priceBasis,
           rating: Number(addForm.rating),
           imageUrl: addForm.imageUrl.trim() || null,
         }),
@@ -128,6 +133,7 @@ function AdminProperties() {
           propertyType: "camp",
           location: "",
           pricePerNight: 1000,
+          priceBasis: "per_person" as PriceBasis,
           rating: 4.5,
           imageUrl: "",
         })
@@ -153,6 +159,7 @@ function AdminProperties() {
       propertyType: property.propertyType,
       location: property.location,
       pricePerNight: property.pricePerNight,
+      priceBasis: property.priceBasis ?? "per_person",
       rating: property.rating,
       imageUrl: property.imageUrl || "",
     })
@@ -190,6 +197,7 @@ function AdminProperties() {
           propertyType: editForm.propertyType.trim(),
           location: editForm.location.trim(),
           pricePerNight: Number(editForm.pricePerNight),
+          priceBasis: editForm.priceBasis,
           rating: Number(editForm.rating),
           imageUrl: editForm.imageUrl.trim() || null,
         }),
@@ -360,7 +368,7 @@ function AdminProperties() {
                       )}
 
                       <div className="pt-2 text-lg font-extrabold text-green-600 dark:text-green-400">
-                        ₹{p.pricePerNight}<SamplePriceTag /> <span className="text-xs font-normal text-gray-500 dark:text-gray-400">/ night</span>
+                        ₹{p.pricePerNight}<SamplePriceTag /> <span className="text-xs font-normal text-gray-500 dark:text-gray-400">{priceBasisLabel(p.priceBasis)}</span>
                       </div>
                     </div>
                   </div>
@@ -472,6 +480,21 @@ function AdminProperties() {
                       onChange={e => setAddForm({ ...addForm, pricePerNight: Number(e.target.value) })}
                       className="w-full p-2.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:border-green-500"
                     />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1">
+                      Pricing Basis *
+                    </label>
+                    <select
+                      value={addForm.priceBasis}
+                      onChange={e => setAddForm({ ...addForm, priceBasis: e.target.value as PriceBasis })}
+                      className="w-full p-2.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:border-green-500"
+                    >
+                      {PRICE_BASIS_OPTIONS.map(o => (
+                        <option key={o.value} value={o.value}>{o.label}</option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>
@@ -609,6 +632,21 @@ function AdminProperties() {
                       onChange={e => setEditForm({ ...editForm, pricePerNight: Number(e.target.value) })}
                       className="w-full p-2.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:border-green-500"
                     />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1">
+                      Pricing Basis *
+                    </label>
+                    <select
+                      value={editForm.priceBasis}
+                      onChange={e => setEditForm({ ...editForm, priceBasis: e.target.value as PriceBasis })}
+                      className="w-full p-2.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:border-green-500"
+                    >
+                      {PRICE_BASIS_OPTIONS.map(o => (
+                        <option key={o.value} value={o.value}>{o.label}</option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>
