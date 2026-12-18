@@ -38,6 +38,7 @@ import {
 } from "./modules/users/user.repository"
 import { hashPassword, verifyPassword } from "./modules/users/password.util"
 import { resolveStay, todayInIndia } from "./modules/bookings/stay-dates"
+import { startExpirySweep } from "./modules/bookings/expiry-sweep"
 import { signAuthToken } from "./modules/auth/auth.util"
 import {
   requireAuth,
@@ -2567,6 +2568,9 @@ if (process.env.VERCEL !== "1") {
   app.listen(PORT, () => {
     console.log(`🚀 Server running on http://localhost:${PORT}`)
   })
+  // Cancel pending bookings left unpaid for 30 minutes so their capacity is freed. Availability
+  // checks and booking creation also do this on demand, for when Render has been asleep.
+  startExpirySweep({ info: logInfo, error: logError })
 }
 
 export default app

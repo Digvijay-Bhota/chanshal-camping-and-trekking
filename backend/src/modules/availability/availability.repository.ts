@@ -1,5 +1,6 @@
 import { pool } from "../../db"
 import { getPeakNightlyGuests } from "./occupancy"
+import { expireStaleBookings } from "../bookings/booking.repository"
 
 export type AvailabilityResult = {
   propertyId: number
@@ -16,6 +17,12 @@ export async function checkPropertyAvailability(
   checkIn: string,
   checkOut: string,
 ): Promise<AvailabilityResult | null> {
+  // Free capacity held by abandoned bookings first. Best effort: a failure here must not
+  // fail the availability check.
+  await expireStaleBookings().catch((error) => {
+    console.error("Failed to expire stale bookings before availability check:", error)
+  })
+
   const result = await pool.query(
     `
       SELECT
