@@ -20,9 +20,12 @@ function Footer() {
           </p>
         </div>
 
-        <nav aria-label="Footer" className="flex gap-6 text-sm">
+        <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
           <Link to="/" className="hover:text-green-500">
             Home
+          </Link>
+          <Link to="/treks" className="hover:text-green-500">
+            Treks
           </Link>
           <Link to="/my-bookings" className="hover:text-green-500">
             My Bookings

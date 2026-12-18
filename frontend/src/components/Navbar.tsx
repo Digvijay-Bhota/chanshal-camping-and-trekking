@@ -147,6 +147,10 @@ function Navbar() {
             Home
           </button>
 
+          <button onClick={() => navigate("/treks")} className={linkStyle("/treks")}>
+            Treks
+          </button>
+
           <button onClick={goToEvents} className="hover:text-green-500">
             Events
           </button>
@@ -267,6 +271,8 @@ function Navbar() {
         <div className="md:hidden bg-white dark:bg-gray-900 p-4 space-y-3">
 
           <button onClick={() => navigate("/")}>Home</button>
+
+          <button onClick={() => navigate("/treks")}>Treks</button>
 
           <button onClick={goToEvents}>Events</button>
 
