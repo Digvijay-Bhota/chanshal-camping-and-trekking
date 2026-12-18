@@ -450,6 +450,9 @@ function AdminProperties() {
                       onChange={e => setAddForm({ ...addForm, propertyType: e.target.value })}
                       className="w-full p-2.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:border-green-500"
                     />
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Guests filter the home page by this. "tent" or "camp" counts as a tent; anything else is a stay.
+                    </p>
                   </div>
 
                   <div>
@@ -603,6 +606,9 @@ function AdminProperties() {
                       onChange={e => setEditForm({ ...editForm, propertyType: e.target.value })}
                       className="w-full p-2.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:border-green-500"
                     />
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Guests filter the home page by this. "tent" or "camp" counts as a tent; anything else is a stay.
+                    </p>
                   </div>
 
                   <div>
