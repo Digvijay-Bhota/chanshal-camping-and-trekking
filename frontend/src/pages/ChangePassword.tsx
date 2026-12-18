@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import toast from "react-hot-toast"
+import { useAuth } from "../context/AuthContext"
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "")
 
@@ -10,6 +11,7 @@ function ChangePassword() {
   const [confirmPassword, setConfirmPassword] = useState("")
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
+  const { refreshUser } = useAuth()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -54,6 +56,11 @@ function ChangePassword() {
       if (!res.ok) {
         throw new Error(data.message || "Failed to change password")
       }
+
+      // The server has already replaced this browser's auth cookie (httpOnly, so the page
+      // never handles the token). Re-check the session so the user stays signed in; every
+      // other device now gets 401 and is sent to login.
+      await refreshUser()
 
       toast.success("Password changed")
       setCurrentPassword("")

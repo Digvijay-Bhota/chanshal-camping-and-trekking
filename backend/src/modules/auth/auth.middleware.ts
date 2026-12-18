@@ -1,17 +1,17 @@
 import { Request, Response, NextFunction } from "express"
 import { verifyAuthToken } from "./auth.util"
-import { findUserById } from "../users/user.repository"
+import { findUserById, findPasswordChangeState } from "../users/user.repository"
 
 export interface AuthenticatedRequest extends Request {
   userId?: number
   userRole?: string
 }
 
-export function requireAuth(
+export async function requireAuth(
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction,
-): void | Response {
+): Promise<void | Response> {
   try {
     const token = req.cookies?.auth_token
 
@@ -20,6 +20,19 @@ export function requireAuth(
     }
 
     const payload = verifyAuthToken(token)
+
+    // One primary-key lookup per request: reject tokens issued before the last password
+    // change (compared in whole seconds). NULL = never changed, so the token is fine.
+    // A token with no iat cannot be dated, so it is rejected once a change exists.
+    const state = await findPasswordChangeState(payload.userId)
+    if (!state) {
+      return res.status(401).json({ message: "Unauthorized" })
+    }
+    const changedAt = state.passwordChangedAtSec
+    if (changedAt !== null && (payload.iat === undefined || payload.iat < changedAt)) {
+      return res.status(401).json({ message: "Unauthorized" })
+    }
+
     req.userId = payload.userId
     req.userRole = payload.role
 

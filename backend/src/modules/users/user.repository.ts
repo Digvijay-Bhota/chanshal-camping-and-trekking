@@ -182,20 +182,55 @@ export async function updateUserPhone(
   return mapRowToUser(result.rows[0])
 }
 
-// Returns true when a row was updated. Never returns the hash.
+// Stamps password_changed_at (which revokes every token issued before it) in the same
+// statement as the new hash. Returns the stamp in whole epoch seconds, or null when no row
+// was updated. Never returns the hash.
 export async function updateUserPasswordHash(
   id: number,
   passwordHash: string,
-): Promise<boolean> {
-  const result = await pool.query(
+): Promise<number | null> {
+  const result = await pool.query<{ changed_at_sec: string }>(
     `
       UPDATE users
       SET password_hash = $2,
+          password_changed_at = NOW(),
           updated_at = NOW()
       WHERE id = $1
+      RETURNING FLOOR(EXTRACT(EPOCH FROM password_changed_at))::bigint AS changed_at_sec
     `,
     [id, passwordHash],
   )
 
-  return (result.rowCount ?? 0) > 0
+  if (result.rows.length === 0) {
+    return null
+  }
+
+  return Number(result.rows[0].changed_at_sec)
+}
+
+export type PasswordChangeState = {
+  // Whole epoch seconds, or null when the password was never changed.
+  passwordChangedAtSec: number | null
+}
+
+// One cheap primary-key lookup used by requireAuth on every authenticated request.
+// Returns null when the user no longer exists.
+export async function findPasswordChangeState(
+  id: number,
+): Promise<PasswordChangeState | null> {
+  const result = await pool.query<{ changed_at_sec: string | null }>(
+    `
+      SELECT FLOOR(EXTRACT(EPOCH FROM password_changed_at))::bigint AS changed_at_sec
+      FROM users
+      WHERE id = $1
+    `,
+    [id],
+  )
+
+  if (result.rows.length === 0) {
+    return null
+  }
+
+  const value = result.rows[0].changed_at_sec
+  return { passwordChangedAtSec: value === null ? null : Number(value) }
 }

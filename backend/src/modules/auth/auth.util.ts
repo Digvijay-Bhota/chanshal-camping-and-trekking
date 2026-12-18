@@ -15,9 +15,18 @@ export type AuthTokenPayload = JwtPayload & {
   role: string
 }
 
-export function signAuthToken(userId: number, role: string): string {
+// `issuedAt` (whole epoch seconds) is only for the change-password route, which issues the
+// replacement token with the same second the database recorded as password_changed_at, so
+// app/database clock skew can never make the fresh token look older than the change.
+export function signAuthToken(
+  userId: number,
+  role: string,
+  issuedAt?: number,
+): string {
   const secret = getJwtSecret()
-  return jwt.sign({ userId, role }, secret, {
+  const claims: Record<string, unknown> = { userId, role }
+  if (issuedAt !== undefined) claims.iat = issuedAt
+  return jwt.sign(claims, secret, {
     algorithm: "HS256",
     expiresIn: "7d",
   })
@@ -52,5 +61,9 @@ export function verifyAuthToken(token: string): AuthTokenPayload {
   return {
     userId: payload.userId,
     role: payload.role.trim(),
+    // Whole seconds since epoch, or undefined for a token that has no (valid) iat.
+    iat: typeof payload.iat === "number" && Number.isFinite(payload.iat)
+      ? Math.floor(payload.iat)
+      : undefined,
   }
 }
