@@ -9,6 +9,8 @@ import ProtectedRoute from "./components/ProtectedRoute"
 import AdminRoute from "./components/AdminRoute"
 
 import Home from "./pages/Home"
+import Treks from "./pages/Treks"
+import TrekDetail from "./pages/TrekDetail"
 import Booking from "./pages/Booking"
 import MyBookings from "./pages/MyBookings"
 import Login from "./pages/Login"
@@ -48,6 +50,24 @@ function App() {
             element={
               <PageWrapper>
                 <Home />
+              </PageWrapper>
+            }
+          />
+
+          {/* 🥾 TREKS (information only, enquiry via WhatsApp) */}
+          <Route
+            path="/treks"
+            element={
+              <PageWrapper>
+                <Treks />
+              </PageWrapper>
+            }
+          />
+          <Route
+            path="/treks/:slug"
+            element={
+              <PageWrapper>
+                <TrekDetail />
               </PageWrapper>
             }
           />
