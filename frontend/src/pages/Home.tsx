@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react"
-import { useLocation } from "react-router-dom"
+import { useEffect, useMemo, useState } from "react"
+import { useLocation, useSearchParams } from "react-router-dom"
 import Hero from "../components/Hero"
 import CampCard from "../components/CampCard"
 import { motion } from "framer-motion"
 import CampCardSkeleton from "../components/CampCardSkeleton"
 import type { PriceBasis } from "../utils/pricing"
 import Events from "../components/Events"
+import StayTypeFilter from "../components/StayTypeFilter"
+import { parseStayFilter, stayKindOf, type StayFilter } from "../utils/stayType"
 const API = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "")
 
 export type Camp = {
@@ -13,6 +15,8 @@ export type Camp = {
   name: string
   price: number
   priceBasis?: PriceBasis
+  /** properties.property_type; absent if the API predates the stay-type filter. */
+  propertyType?: string
   location: string
   rating: number
   image: string
@@ -34,6 +38,35 @@ function Home() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const { hash } = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  // The filter lives in the URL (?type=tent) so it survives reload, back and sharing.
+  // Unknown values fall back to All.
+  const urlFilter = parseStayFilter(searchParams.get("type"))
+
+  const selectFilter = (next: StayFilter) => {
+    setSearchParams((prev) => {
+      const params = new URLSearchParams(prev)
+      if (next === "all") params.delete("type")
+      else params.set("type", next)
+      return params
+    })
+  }
+
+  // Without propertyType from the API (older backend) the chips would all be wrong: hide them.
+  const canFilter = camps.some((camp) => typeof camp.propertyType === "string")
+  const filter: StayFilter = canFilter ? urlFilter : "all"
+
+  const counts = useMemo(() => {
+    const result: Record<StayFilter, number> = { all: camps.length, stay: 0, tent: 0 }
+    for (const camp of camps) result[stayKindOf(camp.propertyType)] += 1
+    return result
+  }, [camps])
+
+  const visibleCamps = useMemo(
+    () => (filter === "all" ? camps : camps.filter((camp) => stayKindOf(camp.propertyType) === filter)),
+    [camps, filter],
+  )
 
   // Arriving from another page via /#events: scroll once the section exists.
   useEffect(() => {
@@ -95,15 +128,42 @@ function Home() {
           </div>
         )}
 
+        {/* 🏷 STAY TYPE FILTER */}
+        {!loading && !error && canFilter && (
+          <StayTypeFilter value={filter} counts={counts} onChange={selectFilter} />
+        )}
+
+        {/* 📭 EMPTY STATE */}
+        {!loading && !error && visibleCamps.length === 0 && (
+          <div className="text-center py-10" data-testid="camps-empty">
+            <p className="text-lg">
+              {filter === "tent"
+                ? "No tents are available right now."
+                : filter === "stay"
+                  ? "No stays are available right now."
+                  : "No properties are available right now."}
+            </p>
+            {filter !== "all" && (
+              <button
+                type="button"
+                onClick={() => selectFilter("all")}
+                className="mt-4 rounded-lg bg-green-500 px-4 py-2 text-white transition hover:bg-green-600"
+              >
+                Show all
+              </button>
+            )}
+          </div>
+        )}
+
         {/* ✅ CAMPS WITH STAGGER */}
-        {!loading && !error && (
+        {!loading && !error && visibleCamps.length > 0 && (
           <motion.div
             variants={containerVariants}
             initial="hidden"
             animate="show"
             className="grid md:grid-cols-2 lg:grid-cols-3 gap-6"
           >
-            {camps.map((camp) => (
+            {visibleCamps.map((camp) => (
               <CampCard key={camp.id} camp={camp} />
             ))}
           </motion.div>

@@ -797,6 +797,7 @@ app.get("/api/camps", async (_: Request, res: Response) => {
       name: property.name,
       price: property.pricePerNight,
       priceBasis: property.priceBasis,
+      propertyType: property.propertyType,
       location: property.location,
       rating: property.rating,
       image: property.imageUrl,
