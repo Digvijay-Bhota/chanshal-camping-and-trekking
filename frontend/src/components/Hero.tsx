@@ -11,8 +11,8 @@ function Hero() {
 
       {/* 🖼 BACKGROUND IMAGE */}
       <img
-        src="https://images.unsplash.com/photo-1501785888041-af3ef285b470"
-        alt="Chanshal Valley"
+        src="/images/hero/hero-valley.webp"
+        alt="Snow-capped mountain peaks above a forested valley"
         loading="eager"
         className="absolute inset-0 w-full h-full object-cover scale-105"
       />
