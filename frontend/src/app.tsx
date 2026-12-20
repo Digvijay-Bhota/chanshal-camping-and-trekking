@@ -4,6 +4,7 @@ import { useEffect } from "react"
 
 import Navbar from "./components/Navbar"
 import Footer from "./components/Footer"
+import WhatsAppButton from "./components/WhatsAppButton"
 import PageWrapper from "./components/PageWrapper"
 import ProtectedRoute from "./components/ProtectedRoute"
 import AdminRoute from "./components/AdminRoute"
@@ -197,6 +198,7 @@ function App() {
       </AnimatePresence>
 
       <Footer />
+      <WhatsAppButton />
     </>
   )
 }

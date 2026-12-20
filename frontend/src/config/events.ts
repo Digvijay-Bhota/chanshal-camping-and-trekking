@@ -36,3 +36,10 @@ export function whatsappEnquiryUrl(event: Pick<EventInfo, "name" | "dateLabel">)
   const text = `Hi, I would like to enquire about the ${event.name} on ${event.dateLabel}.`
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`
 }
+
+// General enquiry from the floating WhatsApp button (not tied to an event or trek).
+export const WHATSAPP_GENERAL_MESSAGE = "Hi, I have a question about Chanshal Camping & Trekking"
+
+export function whatsappGeneralUrl(): string {
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(WHATSAPP_GENERAL_MESSAGE)}`
+}
