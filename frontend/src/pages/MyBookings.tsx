@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react"
 import toast from "react-hot-toast"
 import { useAuth } from "../context/AuthContext"
 import SamplePriceTag from "../components/SamplePriceTag"
+import { WHATSAPP_NUMBER } from "../config/events"
 
 type Camp = {
   name: string
@@ -20,6 +21,18 @@ type Booking = {
   status?: string
   paymentStatus?: string
   camp?: Camp
+  // Decided by the server (same rule the cancel endpoint enforces). Unpaid bookings are always allowed.
+  cancellationInfo?: {
+    allowed: boolean
+    cutoffDays: number
+    isPeak: boolean
+    daysBefore: number
+  }
+}
+
+function whatsappCancelUrl(bookingId: number): string {
+  const text = `Hi, I would like to cancel my booking #${bookingId}.`
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`
 }
 
 /* RAZORPAY TYPES */
@@ -292,6 +305,9 @@ function MyBookings() {
           const isCompleted = b.status === "completed"
           const isPaid = b.paymentStatus === "paid"
           const isRefunded = b.paymentStatus === "refunded"
+          // Missing info (older API) is treated as allowed; the server still enforces the rule.
+          const cancelBlocked = isPaid && b.cancellationInfo?.allowed === false
+          const refundOnCancel = isPaid && b.cancellationInfo?.allowed === true
 
           return (
             <div
@@ -427,7 +443,30 @@ function MyBookings() {
                   >
                     Cancelled
                   </button>
+                ) : cancelBlocked ? (
+                  <div className="rounded border border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-900/20 p-3 text-sm text-amber-900 dark:text-amber-200">
+                    <p className="mb-2">
+                      Contact us on WhatsApp to cancel
+                      {b.cancellationInfo?.isPeak
+                        ? ` (peak dates need ${b.cancellationInfo.cutoffDays}+ days' notice).`
+                        : "."}
+                    </p>
+                    <a
+                      href={whatsappCancelUrl(b.id)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block w-full text-center bg-green-600 hover:bg-green-700 py-2 rounded text-white font-semibold transition"
+                    >
+                      Contact us on WhatsApp
+                    </a>
+                  </div>
                 ) : (
+                  <>
+                  {refundOnCancel && (
+                    <p className="text-xs text-center text-emerald-700 dark:text-emerald-300 font-semibold">
+                      Full refund if cancelled now
+                    </p>
+                  )}
                   <button
                     onClick={() => cancelBooking(b.id)}
                     disabled={deletingId === b.id || payingId === b.id}
@@ -435,6 +474,7 @@ function MyBookings() {
                   >
                     {deletingId === b.id ? "Cancelling..." : "Cancel Booking"}
                   </button>
+                  </>
                 )}
 
               </div>
