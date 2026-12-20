@@ -3,7 +3,7 @@
 // and link previews see the right text without running JavaScript. It also writes dist/sitemap.xml
 // and points dist/robots.txt at the sitemap.
 //
-// Titles and descriptions come from src/config/seo.ts (the same file the pages use).
+// Titles, descriptions and the share image come from src/config/seo.ts (the same file the pages use).
 // Base URL: VITE_SITE_URL, else DEFAULT_SITE_URL from src/config/site.ts.
 // Vercel serves real files before the rewrite in vercel.json, so no routing change is needed.
 
@@ -43,7 +43,8 @@ const OWNED_TAGS = [
   /<meta\b[^>]*?\bname="description"[^>]*>\s*/gi,
   /<meta\b[^>]*?\bname="robots"[^>]*>\s*/gi,
   /<meta\b[^>]*?\bproperty="og:(?:title|description|type|url)"[^>]*>\s*/gi,
-  /<meta\b[^>]*?\bname="twitter:(?:card|title|description)"[^>]*>\s*/gi,
+  /<meta\b[^>]*?\bproperty="og:image(?::[a-z_]+)?"[^>]*>\s*/gi,
+  /<meta\b[^>]*?\bname="twitter:(?:card|title|description|image|image:alt)"[^>]*>\s*/gi,
   /<link\b[^>]*?\brel="canonical"[^>]*>\s*/gi,
 ]
 
@@ -81,7 +82,7 @@ function pageJsonLd(page, siteUrl, organization) {
 
 /* ================= RENDERING (pure) ================= */
 
-export function renderPageHtml({ template, page, siteUrl, organization }) {
+export function renderPageHtml({ template, page, siteUrl, organization, shareImage }) {
   if (!/<title>[\s\S]*?<\/title>/i.test(template) || !/<\/head>/i.test(template)) {
     throw new Error("dist/index.html has no <title> or </head>; cannot inject page tags")
   }
@@ -93,6 +94,9 @@ export function renderPageHtml({ template, page, siteUrl, organization }) {
   const title = escapeHtml(page.title)
   const description = escapeHtml(page.description)
 
+  // Link previews need an absolute URL. Without a share image the pages fall back to a small card.
+  const imageUrl = shareImage ? `${siteUrl}${shareImage.path}` : null
+
   const tags = [
     `<title>${title}</title>`,
     `<meta name="description" content="${description}" />`,
@@ -102,9 +106,23 @@ export function renderPageHtml({ template, page, siteUrl, organization }) {
     `<meta property="og:description" content="${description}" />`,
     `<meta property="og:url" content="${escapeHtml(url)}" />`,
     `<meta property="og:type" content="website" />`,
-    `<meta name="twitter:card" content="summary" />`,
+    ...(imageUrl
+      ? [
+          `<meta property="og:image" content="${escapeHtml(imageUrl)}" />`,
+          `<meta property="og:image:width" content="${shareImage.width}" />`,
+          `<meta property="og:image:height" content="${shareImage.height}" />`,
+          `<meta property="og:image:alt" content="${escapeHtml(shareImage.alt)}" />`,
+        ]
+      : []),
+    `<meta name="twitter:card" content="${imageUrl ? "summary_large_image" : "summary"}" />`,
     `<meta name="twitter:title" content="${title}" />`,
     `<meta name="twitter:description" content="${description}" />`,
+    ...(imageUrl
+      ? [
+          `<meta name="twitter:image" content="${escapeHtml(imageUrl)}" />`,
+          `<meta name="twitter:image:alt" content="${escapeHtml(shareImage.alt)}" />`,
+        ]
+      : []),
     ...pageJsonLd(page, siteUrl, organization).map(
       (block) => `<script type="application/ld+json">${jsonForScript(block)}</script>`,
     ),
@@ -130,11 +148,11 @@ export function renderRobots(source, siteUrl) {
 }
 
 // Returns every file to write, relative to dist/. The "/" page replaces dist/index.html itself.
-export function renderSite({ template, robots, pages, organization, siteUrl }) {
+export function renderSite({ template, robots, pages, organization, siteUrl, shareImage }) {
   const base = normalizeSiteUrl(siteUrl)
   const files = pages.map((page) => ({
     file: page.path === "/" ? "index.html" : `${page.path.replace(/^\//, "")}/index.html`,
-    contents: renderPageHtml({ template, page, siteUrl: base, organization }),
+    contents: renderPageHtml({ template, page, siteUrl: base, organization, shareImage }),
   }))
   files.push({ file: "sitemap.xml", contents: renderSitemap(pages, base) })
   files.push({ file: "robots.txt", contents: renderRobots(robots, base) })
@@ -159,7 +177,12 @@ async function loadSeoModule(root) {
       server.ssrLoadModule("/src/config/seo.ts"),
       server.ssrLoadModule("/src/config/site.ts"),
     ])
-    return { pages: seo.getPublicPages(), organization: seo.ORGANIZATION, defaultSiteUrl: site.DEFAULT_SITE_URL }
+    return {
+      pages: seo.getPublicPages(),
+      organization: seo.ORGANIZATION,
+      shareImage: seo.SHARE_IMAGE,
+      defaultSiteUrl: site.DEFAULT_SITE_URL,
+    }
   } finally {
     await server.close()
   }
@@ -172,10 +195,10 @@ async function main() {
 
   const template = await readFile(path.join(distDir, "index.html"), "utf8")
   const robots = await readFile(path.join(distDir, "robots.txt"), "utf8")
-  const { pages, organization, defaultSiteUrl } = await loadSeoModule(root)
+  const { pages, organization, shareImage, defaultSiteUrl } = await loadSeoModule(root)
   const siteUrl = normalizeSiteUrl(loadEnv("production", root, "VITE_").VITE_SITE_URL, defaultSiteUrl)
 
-  const files = renderSite({ template, robots, pages, organization, siteUrl })
+  const files = renderSite({ template, robots, pages, organization, siteUrl, shareImage })
   for (const { file, contents } of files) {
     const target = path.join(distDir, file)
     await mkdir(path.dirname(target), { recursive: true })

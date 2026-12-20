@@ -57,6 +57,17 @@ export function policyMeta(content: Pick<PolicyPageContent, "documentTitle" | "i
   }
 }
 
+/* ================= SHARE IMAGE ================= */
+
+// One 1200x630 photo used for link previews on every page. `path` is a file in frontend/public;
+// the build step turns it into an absolute URL from the site base URL (see site.ts).
+export const SHARE_IMAGE = {
+  path: "/images/og-image.jpg",
+  width: 1200,
+  height: 630,
+  alt: "Snow-capped mountain peaks above a forested valley",
+}
+
 /* ================= ORGANIZATION FACTS ================= */
 
 // Only facts that already exist in the other config files.

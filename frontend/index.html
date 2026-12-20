@@ -27,7 +27,8 @@
     />
     <!-- Fallback tags for local dev. `npm run build` (scripts/generate-static-pages.mjs) rewrites the
          title, description, canonical and share tags per page from src/config/seo.ts and adds og:url.
-         og:image and twitter:image are omitted until we have an owned 1200x630 photo. -->
+         og:image and twitter:image (absolute URLs, summary_large_image card) are added by the same
+         step from SHARE_IMAGE in src/config/seo.ts, so this dev-only fallback has no image. -->
   </head>
   <body>
     <div id="root"></div>
