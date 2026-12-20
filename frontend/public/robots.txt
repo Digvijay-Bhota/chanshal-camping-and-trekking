@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /my-bookings
+Disallow: /booking
+Disallow: /login
+Disallow: /change-password
+Disallow: /account
+
+Sitemap: https://chanshal-camping-and-trekking-six.vercel.app/sitemap.xml

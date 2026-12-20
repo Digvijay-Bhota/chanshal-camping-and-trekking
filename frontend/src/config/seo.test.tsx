@@ -1,0 +1,245 @@
+import { afterEach, describe, expect, it } from "vitest"
+import { cleanup, render } from "@testing-library/react"
+import { MemoryRouter, Route, Routes } from "react-router-dom"
+import indexHtml from "../../index.html?raw"
+import publicRobots from "../../public/robots.txt?raw"
+import { renderSite } from "../../scripts/generate-static-pages.mjs"
+import { HOME_META, ORGANIZATION, TREKS_META, getPublicPages, policyMeta, trekMeta } from "./seo"
+import { DEFAULT_SITE_URL } from "./site"
+import { INSTAGRAM_URL } from "./social"
+import { REFUND_POLICY } from "./policy"
+import { TREKS, type Trek } from "./treks"
+import Treks from "../pages/Treks"
+import TrekDetail from "../pages/TrekDetail"
+import RefundPolicy from "../pages/RefundPolicy"
+
+afterEach(() => {
+  cleanup()
+  document.head.querySelector('meta[name="description"]')?.remove()
+})
+
+const SITE = "https://example.test"
+const REAL_TREK: Trek = { ...TREKS[0], slug: "real-trek", name: "Real Trek", summary: "A real summary.", isSample: false }
+
+function build(treks: Trek[] = [REAL_TREK, ...TREKS], siteUrl = SITE) {
+  const pages = getPublicPages(treks)
+  const files = renderSite({ template: indexHtml, robots: publicRobots, pages, organization: ORGANIZATION, siteUrl })
+  const byFile = new Map(files.map((f) => [f.file, f.contents]))
+  const doc = (file: string) => new DOMParser().parseFromString(byFile.get(file) ?? "", "text/html")
+  return { pages, files, byFile, doc }
+}
+
+const attr = (doc: Document, selector: string, name = "content") => doc.head.querySelector(selector)?.getAttribute(name)
+const fileFor = (path: string) => (path === "/" ? "index.html" : `${path.slice(1)}/index.html`)
+
+describe("static pages: per-route tags", () => {
+  const { pages, doc, byFile } = build()
+
+  it("writes one file per public route", () => {
+    expect([...byFile.keys()].filter((f) => f.endsWith("index.html")).sort()).toEqual(
+      pages.map((p) => fileFor(p.path)).sort(),
+    )
+    expect(pages.map((p) => p.path)).toEqual(
+      expect.arrayContaining(["/", "/treks", "/treks/real-trek", "/refund-policy", "/terms", "/privacy"]),
+    )
+    for (const trek of TREKS) expect(pages.map((p) => p.path)).toContain(`/treks/${trek.slug}`)
+  })
+
+  it.each(pages.map((p) => [p.path, p] as const))("%s has its own title, description, canonical and share tags", (path, page) => {
+    const d = doc(fileFor(path))
+    const url = path === "/" ? `${SITE}/` : `${SITE}${path}`
+
+    expect(d.title).toBe(page.title)
+    expect(attr(d, 'meta[name="description"]')).toBe(page.description)
+    expect(attr(d, 'link[rel="canonical"]', "href")).toBe(url)
+    expect(attr(d, 'meta[property="og:title"]')).toBe(page.title)
+    expect(attr(d, 'meta[property="og:description"]')).toBe(page.description)
+    expect(attr(d, 'meta[property="og:url"]')).toBe(url)
+    expect(attr(d, 'meta[property="og:type"]')).toBe("website")
+    expect(attr(d, 'meta[name="twitter:card"]')).toBe("summary")
+    expect(attr(d, 'meta[name="twitter:title"]')).toBe(page.title)
+    expect(attr(d, 'meta[name="twitter:description"]')).toBe(page.description)
+
+    // No duplicates left over from the template.
+    for (const selector of ["title", 'meta[name="description"]', 'link[rel="canonical"]', 'meta[property="og:title"]', 'meta[property="og:url"]']) {
+      expect(d.head.querySelectorAll(selector)).toHaveLength(1)
+    }
+    // No share image until we own a real photo.
+    expect(d.head.querySelector('meta[property="og:image"], meta[name="twitter:image"]')).toBeNull()
+    // The built app is still there.
+    expect(d.getElementById("root")).not.toBeNull()
+    expect(d.querySelector('script[type="module"]')).not.toBeNull()
+  })
+
+  it("uses the titles the pages use", () => {
+    expect(doc("treks/index.html").title).toBe(TREKS_META.title)
+    expect(doc("treks/real-trek/index.html").title).toBe(trekMeta(REAL_TREK).title)
+    expect(doc("refund-policy/index.html").title).toBe(policyMeta(REFUND_POLICY).title)
+    expect(doc("index.html").title).toBe(HOME_META.title)
+  })
+
+  it("escapes special characters in titles", () => {
+    expect(byFile.get("index.html")).toContain("<title>Chanshal Camping &amp; Trekking</title>")
+  })
+})
+
+describe("static pages: sample treks", () => {
+  const { doc, byFile } = build()
+
+  it("marks sample treks noindex", () => {
+    for (const trek of TREKS) {
+      expect(trek.isSample).toBe(true)
+      expect(attr(doc(`treks/${trek.slug}/index.html`), 'meta[name="robots"]')).toBe("noindex")
+    }
+  })
+
+  it("does not mark real treks or other pages noindex", () => {
+    for (const file of ["treks/real-trek/index.html", "index.html", "treks/index.html", "refund-policy/index.html", "terms/index.html", "privacy/index.html"]) {
+      expect(doc(file).head.querySelector('meta[name="robots"]')).toBeNull()
+    }
+  })
+
+  it("leaves sample treks out of the sitemap and keeps the real one in", () => {
+    const sitemap = byFile.get("sitemap.xml") ?? ""
+    for (const trek of TREKS) expect(sitemap).not.toContain(`/treks/${trek.slug}<`)
+    expect(sitemap).toContain(`<loc>${SITE}/treks/real-trek</loc>`)
+  })
+})
+
+describe("sitemap", () => {
+  it("lists only the real routes (no sample treks, no private pages)", () => {
+    const sitemap = build(TREKS).byFile.get("sitemap.xml") ?? ""
+    const locs = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1])
+    expect(locs).toEqual([`${SITE}/`, `${SITE}/treks`, `${SITE}/refund-policy`, `${SITE}/terms`, `${SITE}/privacy`])
+    expect(sitemap).not.toMatch(/admin|login|booking|account/)
+    expect(sitemap).toContain("http://www.sitemaps.org/schemas/sitemap/0.9")
+  })
+})
+
+describe("robots.txt", () => {
+  it("public/robots.txt allows all, blocks private pages and has the Sitemap line", () => {
+    expect(publicRobots).toMatch(/^User-agent: \*$/m)
+    expect(publicRobots).toMatch(/^Allow: \/$/m)
+    for (const path of ["/admin", "/my-bookings", "/booking", "/login", "/change-password", "/account"]) {
+      expect(publicRobots).toContain(`Disallow: ${path}\n`)
+    }
+    expect(publicRobots).toContain(`Sitemap: ${DEFAULT_SITE_URL}/sitemap.xml`)
+  })
+
+  it("the build rewrites the Sitemap line to the configured base URL", () => {
+    const robots = build(TREKS, "https://example.test/").byFile.get("robots.txt") ?? ""
+    expect(robots).toContain("Sitemap: https://example.test/sitemap.xml")
+    expect(robots.match(/^Sitemap:/gm)).toHaveLength(1)
+    expect(robots).toContain("Disallow: /admin")
+  })
+})
+
+describe("JSON-LD", () => {
+  const { doc, byFile } = build()
+  const blocks = (file: string) =>
+    [...doc(file).querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent ?? ""))
+
+  it("home has an Organization from the config", () => {
+    const [org, ...rest] = blocks("index.html")
+    expect(rest).toHaveLength(0)
+    expect(org).toMatchObject({
+      "@type": "Organization",
+      name: "Chanshal Camping & Trekking",
+      url: `${SITE}/`,
+      sameAs: [INSTAGRAM_URL],
+      contactPoint: { telephone: "+917626998813", url: "https://wa.me/917626998813" },
+    })
+    expect(INSTAGRAM_URL).toBe("https://instagram.com/wild_parvat_")
+  })
+
+  it("trek pages have a BreadcrumbList and no Organization", () => {
+    const [crumbs, ...rest] = blocks("treks/real-trek/index.html")
+    expect(rest).toHaveLength(0)
+    expect(crumbs["@type"]).toBe("BreadcrumbList")
+    expect(crumbs.itemListElement.map((i: { name: string; item: string; position: number }) => [i.position, i.name, i.item])).toEqual([
+      [1, "Home", `${SITE}/`],
+      [2, "Treks", `${SITE}/treks`],
+      [3, "Real Trek", `${SITE}/treks/real-trek`],
+    ])
+    expect(blocks("treks/index.html")).toHaveLength(0)
+    expect(blocks("terms/index.html")).toHaveLength(0)
+  })
+
+  it("makes no rating or price claims", () => {
+    for (const [file, html] of byFile) {
+      if (!file.endsWith("index.html")) continue
+      const ld = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => m[1]).join("")
+      expect(ld).not.toMatch(/rating|review|offers|price/i)
+    }
+  })
+
+  it("cannot be broken out of by a name containing </script>", () => {
+    const evil: Trek = { ...REAL_TREK, slug: "evil", name: "</script><b>x" }
+    const html = build([evil]).byFile.get("treks/evil/index.html") ?? ""
+    expect(html).not.toContain("</script><b>")
+  })
+})
+
+describe("drift guards", () => {
+  it("index.html fallback tags match the home config", () => {
+    const d = new DOMParser().parseFromString(indexHtml, "text/html")
+    expect(d.title).toBe(HOME_META.title)
+    expect(attr(d, 'meta[name="description"]')).toBe(HOME_META.description)
+  })
+
+  it("descriptions are non-empty and at most 160 characters", () => {
+    for (const page of getPublicPages([REAL_TREK, ...TREKS])) {
+      expect(page.description.length).toBeGreaterThan(0)
+      expect(page.description.length).toBeLessThanOrEqual(160)
+    }
+    expect(trekMeta({ name: "Long", summary: "word ".repeat(60) }).description.length).toBeLessThanOrEqual(160)
+  })
+
+  it("rejects a bad site URL", () => {
+    expect(() => build(TREKS, "not a url")).toThrow(/VITE_SITE_URL/)
+    expect(() => build(TREKS, "ftp://example.test")).toThrow(/http/)
+  })
+})
+
+describe("client-side meta description", () => {
+  function renderAt(path: string) {
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/treks" element={<Treks />} />
+          <Route path="/treks/:slug" element={<TrekDetail />} />
+          <Route path="/refund-policy" element={<RefundPolicy />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+  const description = () => document.head.querySelector('meta[name="description"]')?.getAttribute("content")
+
+  it("pages set the same description the static build uses, and restore it on leave", () => {
+    const tag = document.createElement("meta")
+    tag.setAttribute("name", "description")
+    tag.setAttribute("content", "original")
+    document.head.appendChild(tag)
+
+    const treks = renderAt("/treks")
+    expect(description()).toBe(TREKS_META.description)
+    treks.unmount()
+    expect(description()).toBe("original")
+
+    const detail = renderAt(`/treks/${TREKS[0].slug}`)
+    expect(description()).toBe(trekMeta(TREKS[0]).description)
+    detail.unmount()
+
+    const policy = renderAt("/refund-policy")
+    expect(description()).toBe(policyMeta(REFUND_POLICY).description)
+    policy.unmount()
+    expect(description()).toBe("original")
+  })
+
+  it("creates the tag when missing and removes it on leave", () => {
+    const view = renderAt("/treks")
+    expect(description()).toBe(TREKS_META.description)
+    view.unmount()
+    expect(document.head.querySelector('meta[name="description"]')).toBeNull()
+  })
+})

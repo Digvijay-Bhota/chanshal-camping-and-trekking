@@ -7,6 +7,7 @@
 // review before real payments are taken.
 
 import { WHATSAPP_NUMBER } from "./events"
+import { SITE_NAME as BRAND } from "./site"
 
 /* ================= NUMBERS ================= */
 
@@ -52,8 +53,6 @@ export type PolicyPageContent = {
   intro: string
   sections: PolicySection[]
 }
-
-const BRAND = "Chanshal Camping & Trekking"
 
 // Short summary shown on the booking page (3 lines).
 export const POLICY_SUMMARY: string[] = [
