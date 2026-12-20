@@ -7,8 +7,8 @@
 // To publish real details for a trek: replace its fields with real values and set
 // `isSample: false`. The badge and the note disappear for that trek only.
 //
-// `image` is optional. Use a file you host yourself, e.g. "/treks/churdhar.jpg" placed in
-// frontend/public/treks/ (no hot-linking other sites). Without it a gradient is shown.
+// `image` is optional. Use a file you host yourself, e.g. "/images/treks/churdhar-cover.webp" placed in
+// frontend/public/images/treks/ (no hot-linking other sites). Without it a gradient is shown.
 
 import { WHATSAPP_NUMBER } from "./events"
 
@@ -68,6 +68,7 @@ export const TREKS: Trek[] = [
       { day: 2, title: "Placeholder day 2", text: "Placeholder text for the second day of the itinerary." },
     ],
     thingsToCarry: PLACEHOLDER_GEAR,
+    image: "/images/treks/churdhar-cover.webp",
     isSample: true,
   },
   {

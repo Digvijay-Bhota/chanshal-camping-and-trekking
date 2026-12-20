@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom"
 import indexHtml from "../../index.html?raw"
 import publicRobots from "../../public/robots.txt?raw"
 import { renderSite } from "../../scripts/generate-static-pages.mjs"
-import { HOME_META, ORGANIZATION, TREKS_META, getPublicPages, policyMeta, trekMeta } from "./seo"
+import { HOME_META, ORGANIZATION, SHARE_IMAGE, TREKS_META, getPublicPages, policyMeta, trekMeta } from "./seo"
 import { DEFAULT_SITE_URL } from "./site"
 import { INSTAGRAM_URL } from "./social"
 import { REFUND_POLICY } from "./policy"
@@ -23,7 +23,7 @@ const REAL_TREK: Trek = { ...TREKS[0], slug: "real-trek", name: "Real Trek", sum
 
 function build(treks: Trek[] = [REAL_TREK, ...TREKS], siteUrl = SITE) {
   const pages = getPublicPages(treks)
-  const files = renderSite({ template: indexHtml, robots: publicRobots, pages, organization: ORGANIZATION, siteUrl })
+  const files = renderSite({ template: indexHtml, robots: publicRobots, pages, organization: ORGANIZATION, siteUrl, shareImage: SHARE_IMAGE })
   const byFile = new Map(files.map((f) => [f.file, f.contents]))
   const doc = (file: string) => new DOMParser().parseFromString(byFile.get(file) ?? "", "text/html")
   return { pages, files, byFile, doc }
@@ -31,6 +31,22 @@ function build(treks: Trek[] = [REAL_TREK, ...TREKS], siteUrl = SITE) {
 
 const attr = (doc: Document, selector: string, name = "content") => doc.head.querySelector(selector)?.getAttribute(name)
 const fileFor = (path: string) => (path === "/" ? "index.html" : `${path.slice(1)}/index.html`)
+
+describe("static pages: share image", () => {
+  it("points at a file that ships in public/ and follows the site base URL", () => {
+    expect(SHARE_IMAGE.path).toMatch(/^\/images\/.+\.jpg$/)
+    const d = build(undefined, "https://shop.example.test/base").doc("index.html")
+    expect(attr(d, 'meta[property="og:image"]')).toBe("https://shop.example.test/base/images/og-image.jpg")
+  })
+
+  it("falls back to a small card when no share image is given", () => {
+    const pages = getPublicPages()
+    const files = renderSite({ template: indexHtml, robots: publicRobots, pages, organization: ORGANIZATION, siteUrl: SITE })
+    const home = new DOMParser().parseFromString(files.find((f) => f.file === "index.html")!.contents, "text/html")
+    expect(attr(home, 'meta[name="twitter:card"]')).toBe("summary")
+    expect(home.head.querySelector('meta[property="og:image"], meta[name="twitter:image"]')).toBeNull()
+  })
+})
 
 describe("static pages: per-route tags", () => {
   const { pages, doc, byFile } = build()
@@ -56,7 +72,7 @@ describe("static pages: per-route tags", () => {
     expect(attr(d, 'meta[property="og:description"]')).toBe(page.description)
     expect(attr(d, 'meta[property="og:url"]')).toBe(url)
     expect(attr(d, 'meta[property="og:type"]')).toBe("website")
-    expect(attr(d, 'meta[name="twitter:card"]')).toBe("summary")
+    expect(attr(d, 'meta[name="twitter:card"]')).toBe("summary_large_image")
     expect(attr(d, 'meta[name="twitter:title"]')).toBe(page.title)
     expect(attr(d, 'meta[name="twitter:description"]')).toBe(page.description)
 
@@ -64,8 +80,15 @@ describe("static pages: per-route tags", () => {
     for (const selector of ["title", 'meta[name="description"]', 'link[rel="canonical"]', 'meta[property="og:title"]', 'meta[property="og:url"]']) {
       expect(d.head.querySelectorAll(selector)).toHaveLength(1)
     }
-    // No share image until we own a real photo.
-    expect(d.head.querySelector('meta[property="og:image"], meta[name="twitter:image"]')).toBeNull()
+    // One absolute share image, built from the site base URL.
+    expect(attr(d, 'meta[property="og:image"]')).toBe(`${SITE}${SHARE_IMAGE.path}`)
+    expect(attr(d, 'meta[name="twitter:image"]')).toBe(`${SITE}${SHARE_IMAGE.path}`)
+    expect(attr(d, 'meta[property="og:image:width"]')).toBe("1200")
+    expect(attr(d, 'meta[property="og:image:height"]')).toBe("630")
+    expect(attr(d, 'meta[property="og:image:alt"]')).toBe(SHARE_IMAGE.alt)
+    for (const selector of ['meta[property="og:image"]', 'meta[name="twitter:image"]', 'meta[name="twitter:card"]']) {
+      expect(d.head.querySelectorAll(selector)).toHaveLength(1)
+    }
     // The built app is still there.
     expect(d.getElementById("root")).not.toBeNull()
     expect(d.querySelector('script[type="module"]')).not.toBeNull()
