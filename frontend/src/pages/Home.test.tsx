@@ -352,6 +352,143 @@ describe("Home load failure", () => {
   })
 })
 
+describe("Home quiet auto-retry", () => {
+  const ok = (data: unknown[]) => ({ ok: true, status: 200, json: async () => data })
+  const http = (status: number) => ({ ok: false, status, json: async () => ({}) })
+  const networkError = () => new TypeError("Failed to fetch")
+  const renderPlain = () =>
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    )
+  const noErrorShown = () => {
+    expect(screen.queryByTestId("camps-error")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("succeeds on the 2nd attempt after 3s without ever showing the error", async () => {
+    const fetchMock = vi.fn().mockRejectedValueOnce(networkError()).mockResolvedValueOnce(ok([camp(1, "River Tents", "tent")]))
+    vi.stubGlobal("fetch", fetchMock)
+    renderPlain()
+
+    await advance(0)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    noErrorShown()
+    // Still loading, and the waking-up message is already up while the retry is pending.
+    expect(screen.getAllByTestId("camp-skeleton")).toHaveLength(2)
+    expect(screen.getByRole("status").textContent).toBe(WAKING)
+
+    await advance(2999)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    noErrorShown()
+
+    await advance(1)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole("heading", { level: 2, name: "River Tents" })).toBeTruthy()
+    noErrorShown()
+    expect(screen.getByRole("status").textContent).toBe("")
+  })
+
+  it("succeeds on the 3rd attempt after a further 6s, retrying a 5xx too, without showing the error", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(networkError())
+      .mockResolvedValueOnce(http(503))
+      .mockResolvedValueOnce(ok([camp(1, "River Tents", "tent")]))
+    vi.stubGlobal("fetch", fetchMock)
+    renderPlain()
+
+    await advance(3000)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    noErrorShown()
+    expect(screen.getByRole("status").textContent).toBe(WAKING) // kept visible across the retries
+
+    await advance(5999)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    noErrorShown()
+
+    await advance(1)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(screen.getByRole("heading", { level: 2, name: "River Tents" })).toBeTruthy()
+    noErrorShown()
+  })
+
+  it("shows the error and Retry only after the 3rd failure, and stops retrying", async () => {
+    const fetchMock = vi.fn().mockRejectedValueOnce(networkError()).mockResolvedValueOnce(http(500)).mockRejectedValue(networkError())
+    vi.stubGlobal("fetch", fetchMock)
+    renderPlain()
+
+    await advance(3000 + 5999)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    noErrorShown()
+
+    await advance(1)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(screen.getByTestId("camps-error").textContent).toContain("We couldn't load our camps just now")
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy()
+    expect(screen.queryAllByTestId("camp-skeleton")).toHaveLength(0)
+
+    await advance(60_000)
+    expect(fetchMock).toHaveBeenCalledTimes(3) // no fourth automatic attempt
+  })
+
+  it("does not retry a 404: the error shows straight away", async () => {
+    const fetchMock = vi.fn(async () => http(404))
+    vi.stubGlobal("fetch", fetchMock)
+    renderPlain()
+
+    await advance(0)
+    expect(screen.getByTestId("camps-error")).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy()
+
+    await advance(60_000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("clears the pending retry timer on unmount", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(networkError())
+    vi.stubGlobal("fetch", fetchMock)
+    const { unmount } = renderPlain()
+
+    await advance(0)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(vi.getTimerCount()).toBeGreaterThan(0) // the 3s retry is waiting
+
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
+
+    await advance(60_000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("a manual Retry starts a fresh cycle and cancels any timer from the old one", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(networkError())
+    vi.stubGlobal("fetch", fetchMock)
+    renderPlain()
+
+    await advance(3000 + 6000)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    await advance(0)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+    noErrorShown() // quiet again: the new cycle gets its own retries
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
+
+    await advance(3000 + 6000)
+    expect(fetchMock).toHaveBeenCalledTimes(6)
+    expect(screen.getByTestId("camps-error")).toBeTruthy()
+  })
+})
+
 describe("Home cached list (stale-while-revalidate)", () => {
   const seed = (camps: unknown[], savedAt = Date.now()) =>
     localStorage.setItem(CAMPS_CACHE_KEY, JSON.stringify({ savedAt, camps }))
