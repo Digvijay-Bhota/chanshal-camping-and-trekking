@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom"
 import Home from "./Home"
+import StayTypeFilter from "../components/StayTypeFilter"
 import { parseStayFilter, stayKindOf } from "../utils/stayType"
 
 const camp = (id: number, name: string, propertyType?: string) => ({
@@ -151,7 +152,9 @@ describe("Home stay-type filter", () => {
     mockCamps([camp(1, "Hill Homestay", "homestay")])
     await renderHome("/?type=tent")
 
-    expect(chip(/^Tents \(0\)$/).getAttribute("aria-pressed")).toBe("true")
+    // Only one kind exists, so there is nothing to filter between: no chip row, but the empty state
+    // and its Show all button still work.
+    expect(screen.queryByRole("group", { name: "Filter by stay type" })).toBeNull()
     expect(screen.getByTestId("camps-empty").textContent).toContain("No tents are available right now.")
     expect(names()).toEqual([])
 
@@ -159,6 +162,14 @@ describe("Home stay-type filter", () => {
     expect(screen.queryByTestId("camps-empty")).toBeNull()
     expect(names()).toEqual(["Hill Homestay"])
     expect(screen.getByTestId("search").textContent).toBe("")
+  })
+
+  it("hides the whole chip row when only one kind has items", async () => {
+    mockCamps([camp(1, "Hill Homestay", "homestay"), camp(2, "Valley Lodge", "lodge")])
+    await renderHome()
+
+    expect(screen.queryByRole("group", { name: "Filter by stay type" })).toBeNull()
+    expect(names()).toEqual(["Hill Homestay", "Valley Lodge"])
   })
 
   it("keeps the Sample price label and per-person/per-room wording on cards", async () => {
@@ -175,5 +186,29 @@ describe("Home stay-type filter", () => {
 
     expect(screen.queryByRole("group", { name: "Filter by stay type" })).toBeNull()
     expect(names()).toEqual(["Old API Camp", "Old API Stay"])
+  })
+})
+
+describe("StayTypeFilter visibility", () => {
+  const noop = () => undefined
+  const row = () => screen.queryByRole("group", { name: "Filter by stay type" })
+
+  it("renders every chip when both kinds have items", () => {
+    render(<StayTypeFilter value="all" counts={{ all: 3, stay: 2, tent: 1 }} onChange={noop} />)
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["All (3)", "Stays (2)", "Tents (1)"])
+  })
+
+  it("hides the row when a kind has zero items, even if that kind is the active one", () => {
+    // One kind with items means nothing to choose between. The active-but-empty chip is not kept
+    // either, because the page shows its own empty state with a Show all button instead.
+    const { rerender } = render(<StayTypeFilter value="all" counts={{ all: 3, stay: 3, tent: 0 }} onChange={noop} />)
+    expect(row()).toBeNull()
+    rerender(<StayTypeFilter value="tent" counts={{ all: 3, stay: 3, tent: 0 }} onChange={noop} />)
+    expect(row()).toBeNull()
+  })
+
+  it("hides the row when there are no items at all", () => {
+    render(<StayTypeFilter value="all" counts={{ all: 0, stay: 0, tent: 0 }} onChange={noop} />)
+    expect(row()).toBeNull()
   })
 })
