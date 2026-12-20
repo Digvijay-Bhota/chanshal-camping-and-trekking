@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest"
 import { cleanup, render, screen, within } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
-import Treks from "./Treks"
+import Treks, { TrekCard } from "./Treks"
 import TrekDetail from "./TrekDetail"
 import Footer from "../components/Footer"
 import { TREKS } from "../config/treks"
@@ -50,6 +50,25 @@ describe("/treks list", () => {
   it("uses a gradient placeholder when a trek has no image", () => {
     renderAt("/treks")
     expect(screen.getAllByTestId("trek-cover-placeholder")).toHaveLength(TREKS.length)
+  })
+
+  it("uses a compact h-24 header without an image, and keeps the Sample details badge", () => {
+    renderAt("/treks")
+    for (const placeholder of screen.getAllByTestId("trek-cover-placeholder")) {
+      expect(placeholder.className).toContain("h-24")
+      expect(placeholder.className).not.toContain("h-40")
+    }
+    expect(screen.getAllByText("Sample details")).toHaveLength(TREKS.length)
+  })
+
+  it("keeps the taller h-40 header for a trek that has an image", () => {
+    const withImage = { ...TREKS[0], image: "/treks/churdhar.jpg" }
+    render(
+      <MemoryRouter>
+        <TrekCard trek={withImage} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole("img", { name: withImage.name }).className).toContain("h-40")
   })
 
   it("sets the document title", () => {
