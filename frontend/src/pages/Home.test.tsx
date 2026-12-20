@@ -298,10 +298,25 @@ describe("Home slow first load", () => {
   })
 })
 
+// Lets pending promises settle, then moves the (fake) clock forward and lets the work it triggers settle.
+async function advance(ms: number) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms)
+  })
+}
+
 describe("Home load failure", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it("shows a friendly message and a Retry button that loads the list", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    // The first request and both quiet automatic retries fail; the manual Retry then succeeds.
     const fetchMock = vi
       .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
       .mockResolvedValueOnce({ ok: true, json: async () => [camp(1, "River Tents", "tent")] })
     vi.stubGlobal("fetch", fetchMock)
@@ -311,17 +326,19 @@ describe("Home load failure", () => {
         <Home />
       </MemoryRouter>,
     )
+    await advance(3000 + 6000)
 
-    const error = await screen.findByTestId("camps-error")
+    const error = screen.getByTestId("camps-error")
     expect(error.textContent).toContain("We couldn't load our camps just now")
     expect(error.textContent).not.toContain("Failed to fetch") // no raw error text for visitors
     expect(screen.queryAllByTestId("camp-skeleton")).toHaveLength(0)
 
     fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    await advance(0)
 
-    expect(await screen.findByRole("heading", { level: 2, name: "River Tents" })).toBeTruthy()
+    expect(screen.getByRole("heading", { level: 2, name: "River Tents" })).toBeTruthy()
     expect(screen.queryByTestId("camps-error")).toBeNull()
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
   })
 
   it("treats a non-OK response as a failure too", async () => {
@@ -345,6 +362,10 @@ describe("Home cached list (stale-while-revalidate)", () => {
       </MemoryRouter>,
     )
   const cardNames = () => names()
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
   it("renders cached cards instantly, then replaces them with the live response", async () => {
     seed([camp(1, "Cached Tents", "tent"), camp(2, "Cached Stay", "homestay")])
@@ -410,11 +431,13 @@ describe("Home cached list (stale-while-revalidate)", () => {
   })
 
   it("keeps the cached cards and offers Retry when the refresh fails", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
     seed([camp(1, "Cached Tents", "tent")])
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")))
     renderPlain()
+    await advance(3000 + 6000)
 
-    expect((await screen.findByTestId("camps-error")).textContent).toContain("last saved list")
+    expect(screen.getByTestId("camps-error").textContent).toContain("last saved list")
     expect(cardNames()).toEqual(["Cached Tents"])
     expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy()
   })
