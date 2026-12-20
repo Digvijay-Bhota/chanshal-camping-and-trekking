@@ -18,6 +18,9 @@ import ChangePassword from "./pages/ChangePassword"
 import AdminDashboard from "./pages/AdminDashboard"
 import AdminProperties from "./pages/AdminProperties"
 import PaymentSuccess from "./pages/PaymentSuccess"
+import RefundPolicy from "./pages/RefundPolicy"
+import Terms from "./pages/Terms"
+import Privacy from "./pages/Privacy"
 
 /* ================= SCROLL TO TOP ================= */
 
@@ -149,6 +152,32 @@ function App() {
                   <AdminProperties />
                 </PageWrapper>
               </AdminRoute>
+            }
+          />
+
+          {/* 📜 POLICIES */}
+          <Route
+            path="/refund-policy"
+            element={
+              <PageWrapper>
+                <RefundPolicy />
+              </PageWrapper>
+            }
+          />
+          <Route
+            path="/terms"
+            element={
+              <PageWrapper>
+                <Terms />
+              </PageWrapper>
+            }
+          />
+          <Route
+            path="/privacy"
+            element={
+              <PageWrapper>
+                <Privacy />
+              </PageWrapper>
             }
           />
 
