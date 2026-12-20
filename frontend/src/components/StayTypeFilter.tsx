@@ -26,7 +26,7 @@ function StayTypeFilter({ value, counts, onChange }: Props) {
             type="button"
             aria-pressed={active}
             onClick={() => onChange(option.value)}
-            className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+            className={`min-h-[44px] rounded-full px-4 py-2 text-sm font-medium transition ${
               active
                 ? "bg-green-500 text-white"
                 : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"

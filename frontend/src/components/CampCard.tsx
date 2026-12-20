@@ -32,7 +32,7 @@ function CampCard({ camp }: { camp: Camp }) {
         <motion.img
           layoutId={`camp-image-${camp.id}`}
           src={camp.image}
-          alt={camp.name}
+          alt={`Photo of ${camp.name} in ${camp.location}`}
           onLoad={() => setLoaded(true)}
           className={`
             h-full w-full object-cover
@@ -62,19 +62,20 @@ function CampCard({ camp }: { camp: Camp }) {
 
           <span className="text-green-500 font-bold text-lg">
             ₹{camp.price}
-            <span className="ml-1 text-xs font-normal text-gray-500 dark:text-gray-400">
+            <span className="ml-1 text-xs font-normal text-gray-600 dark:text-gray-400">
               {priceBasisLabel(camp.priceBasis)}
             </span>
             <SamplePriceTag />
           </span>
 
-          <Link to={`/booking/${camp.id}`}>
-            <motion.button
-              whileTap={{ scale: 0.9 }}
-              className="bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600 transition"
-            >
-              Book
-            </motion.button>
+          {/* The link is the button: one focus stop, and a 44px minimum tap target. */}
+          <Link
+            to={`/booking/${camp.id}`}
+            aria-label={`Book ${camp.name}`}
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg
+                       bg-green-500 px-4 py-2 text-white transition hover:bg-green-600 active:scale-90"
+          >
+            Book
           </Link>
 
         </div>

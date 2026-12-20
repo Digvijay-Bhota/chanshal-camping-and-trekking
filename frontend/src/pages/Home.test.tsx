@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom"
 import Home from "./Home"
 import StayTypeFilter from "../components/StayTypeFilter"
+import SamplePriceTag from "../components/SamplePriceTag"
 import { TREKS, formatDuration } from "../config/treks"
 import { CAMPS_CACHE_KEY, CAMPS_CACHE_MAX_AGE_MS } from "../utils/campsCache"
 import { parseStayFilter, stayKindOf } from "../utils/stayType"
@@ -458,5 +459,47 @@ describe("Home treks teaser and booking steps", () => {
     expect(
       within(section).getByRole("link", { name: /cancellation and refund policy/i }).getAttribute("href"),
     ).toBe("/refund-policy")
+  })
+})
+
+describe("Home basics: alt text and tap targets", () => {
+  it("gives every property image descriptive alt text", async () => {
+    mockCamps(MIXED)
+    await renderHome()
+
+    const images = within(document.getElementById("camps")!).getAllByRole("img")
+    expect(images).toHaveLength(4)
+    expect(images.map((img) => img.getAttribute("alt"))).toEqual(
+      MIXED.map((c) => `Photo of ${c.name} in Test Location`),
+    )
+  })
+
+  it("renders Book as a single link to the booking page with a 44px minimum size", async () => {
+    mockCamps(MIXED)
+    await renderHome()
+
+    const book = screen.getByRole("link", { name: "Book River Tents" })
+    expect(book.getAttribute("href")).toBe("/booking/1")
+    expect(book.className).toContain("min-h-[44px]")
+    // No nested <button> inside the link: that would be two focus stops for one action.
+    expect(book.querySelector("button")).toBeNull()
+  })
+
+  it("gives the chips a 44px minimum height", async () => {
+    mockCamps(MIXED)
+    await renderHome()
+
+    for (const label of [/^All/, /^Stays/, /^Tents/]) {
+      expect(chip(label).className).toContain("min-h-[44px]")
+    }
+  })
+
+  it("keeps the Sample price label in a colour that passes contrast on the card", () => {
+    // gray-600 (light) and gray-400 (dark); gray-500 on the gray-100 card was only 4.4:1.
+    render(<SamplePriceTag />)
+    const label = screen.getByText("Sample price")
+    expect(label.className).toContain("text-gray-600")
+    expect(label.className).toContain("dark:text-gray-400")
+    expect(label.className).not.toContain("text-gray-500")
   })
 })
