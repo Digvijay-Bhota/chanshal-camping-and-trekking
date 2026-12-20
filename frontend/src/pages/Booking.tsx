@@ -1,10 +1,11 @@
-import { useParams, useNavigate } from "react-router-dom"
+import { Link, useParams, useNavigate } from "react-router-dom"
 import { useEffect, useState } from "react"
 import toast from "react-hot-toast"
 import { motion } from "framer-motion"
 import { useAuth } from "../context/AuthContext"
 import { MAX_STAY_NIGHTS, addDaysToDateString, todayInIndia } from "../utils/date"
 import SamplePriceTag from "../components/SamplePriceTag"
+import { POLICY_SUMMARY } from "../config/policy"
 import { calculateStayTotal, priceBasisLabel, type PriceBasis } from "../utils/pricing"
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "")
@@ -91,6 +92,7 @@ function Booking() {
   const [camp, setCamp] = useState<Camp | null>(null)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [acceptedPolicy, setAcceptedPolicy] = useState(false)
 
   const [checkingAvailability, setCheckingAvailability] = useState(false)
   const [availability, setAvailability] = useState<{
@@ -203,11 +205,17 @@ function Booking() {
 
   const isSubmitDisabled =
     submitting ||
+    !acceptedPolicy ||
     checkingAvailability ||
     staysTooLong ||
     (availability !== null && (!availability.available || form.people > (availability.availableCapacity ?? 0)))
 
   const handleSubmit = async () => {
+    if (!acceptedPolicy) {
+      toast.error("Please accept the Terms and the Cancellation Policy")
+      return
+    }
+
     if (!isAuthenticated || !user) {
       toast.error("Please login to create a booking")
       return
@@ -522,6 +530,44 @@ function Booking() {
 
           {/* 💰 STICKY TOTAL BAR */}
           <div className="sticky bottom-0 bg-gray-100/90 dark:bg-gray-800/90 backdrop-blur pt-4 border-t border-gray-300 dark:border-gray-700">
+
+            <section
+              aria-label="Cancellation policy summary"
+              className="mb-3 rounded-lg border border-gray-200 bg-white p-3 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-900/60 dark:text-gray-300"
+            >
+              <ul className="list-inside list-disc space-y-1">
+                {POLICY_SUMMARY.map(line => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+              <Link
+                to="/refund-policy"
+                target="_blank"
+                className="mt-2 inline-block font-semibold text-green-600 hover:underline dark:text-green-400"
+              >
+                Read the full refund policy
+              </Link>
+            </section>
+
+            <label className="mb-3 flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={acceptedPolicy}
+                onChange={e => setAcceptedPolicy(e.target.checked)}
+                required
+                className="mt-0.5 h-5 w-5 shrink-0 rounded border-gray-300 text-green-500 focus:ring-green-500"
+              />
+              <span>
+                I accept the{" "}
+                <Link to="/terms" target="_blank" className="font-semibold text-green-600 underline dark:text-green-400">
+                  Terms
+                </Link>{" "}
+                and the{" "}
+                <Link to="/refund-policy" target="_blank" className="font-semibold text-green-600 underline dark:text-green-400">
+                  Cancellation Policy
+                </Link>
+              </span>
+            </label>
 
             <div className="flex justify-between text-lg font-bold">
               <span>Total</span>

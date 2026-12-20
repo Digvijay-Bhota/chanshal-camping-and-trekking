@@ -30,6 +30,15 @@ function Footer() {
           <Link to="/my-bookings" className="hover:text-green-500">
             My Bookings
           </Link>
+          <Link to="/refund-policy" className="hover:text-green-500">
+            Refund Policy
+          </Link>
+          <Link to="/terms" className="hover:text-green-500">
+            Terms
+          </Link>
+          <Link to="/privacy" className="hover:text-green-500">
+            Privacy
+          </Link>
           <a
             href={INSTAGRAM_URL}
             target="_blank"
