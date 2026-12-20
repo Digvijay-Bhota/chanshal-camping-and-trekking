@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom"
 import Home from "./Home"
 import StayTypeFilter from "../components/StayTypeFilter"
@@ -210,5 +210,120 @@ describe("StayTypeFilter visibility", () => {
   it("hides the row when there are no items at all", () => {
     render(<StayTypeFilter value="all" counts={{ all: 0, stay: 0, tent: 0 }} onChange={noop} />)
     expect(row()).toBeNull()
+  })
+})
+
+// A request we resolve or reject by hand, to test the in-between states.
+function deferredFetch() {
+  let resolve!: (data: unknown[]) => void
+  let reject!: (err: Error) => void
+  const promise = new Promise<unknown[]>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  const fetchMock = vi.fn(async () => ({ ok: true, json: () => promise }))
+  vi.stubGlobal("fetch", fetchMock)
+  return { resolve, reject, fetchMock }
+}
+
+const WAKING = "Waking up our server. This can take a few seconds on the first visit."
+
+describe("Home slow first load", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("shows 2 skeleton cards while the list is loading", () => {
+    deferredFetch()
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    )
+    expect(screen.getAllByTestId("camp-skeleton")).toHaveLength(2)
+  })
+
+  it("shows the waking-up message (role=status) only after 4 seconds, and removes it when the list arrives", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    const { resolve } = deferredFetch()
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    )
+
+    // The live region exists from the start (so screen readers will announce it) but is empty.
+    const status = screen.getByRole("status")
+    expect(status.textContent).toBe("")
+
+    act(() => {
+      vi.advanceTimersByTime(3999)
+    })
+    expect(screen.queryByText(WAKING)).toBeNull()
+
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(screen.getByRole("status").textContent).toBe(WAKING)
+
+    await act(async () => {
+      resolve([camp(1, "River Tents", "tent")])
+    })
+    expect(screen.queryByText(WAKING)).toBeNull()
+    expect(screen.getByRole("heading", { level: 2, name: "River Tents" })).toBeTruthy()
+  })
+
+  it("does not show the waking-up message when the list arrives in time", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    const { resolve } = deferredFetch()
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    )
+    await act(async () => {
+      resolve([camp(1, "River Tents", "tent")])
+    })
+    act(() => {
+      vi.advanceTimersByTime(10_000)
+    })
+    expect(screen.queryByText(WAKING)).toBeNull()
+  })
+})
+
+describe("Home load failure", () => {
+  it("shows a friendly message and a Retry button that loads the list", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({ ok: true, json: async () => [camp(1, "River Tents", "tent")] })
+    vi.stubGlobal("fetch", fetchMock)
+
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    )
+
+    const error = await screen.findByTestId("camps-error")
+    expect(error.textContent).toContain("We couldn't load our camps just now")
+    expect(error.textContent).not.toContain("Failed to fetch") // no raw error text for visitors
+    expect(screen.queryAllByTestId("camp-skeleton")).toHaveLength(0)
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+
+    expect(await screen.findByRole("heading", { level: 2, name: "River Tents" })).toBeTruthy()
+    expect(screen.queryByTestId("camps-error")).toBeNull()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it("treats a non-OK response as a failure too", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, json: async () => ({}) })))
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeTruthy()
   })
 })

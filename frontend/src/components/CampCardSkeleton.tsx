@@ -1,6 +1,6 @@
 function CampCardSkeleton() {
   return (
-    <div className="rounded-xl overflow-hidden shadow-lg bg-gray-200 dark:bg-gray-700 animate-pulse">
+    <div data-testid="camp-skeleton" className="rounded-xl overflow-hidden shadow-lg bg-gray-200 dark:bg-gray-700 animate-pulse">
 
       <div className="aspect-[16/10] w-full bg-gray-300 dark:bg-gray-600" />
 
