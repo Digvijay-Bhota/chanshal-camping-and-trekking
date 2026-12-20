@@ -37,7 +37,7 @@ describe("/refund-policy", () => {
     expect(text).toContain("7 or more days before check-in: 100% refund.")
     expect(text).toContain("3 to 7 days before check-in: 50% refund, arranged on WhatsApp.")
     expect(text).toContain("Under 3 days before check-in, or if you do not turn up (no-show): no refund.")
-    expect(text).toContain("24 Dec, 31 Dec and long weekends")
+    expect(text).toContain("24 Dec and 31 Dec")
     expect(text).toContain("15 or more days before check-in: 100% refund.")
     expect(text).toContain("8 to 14 days before check-in: 50% refund, arranged on WhatsApp.")
     expect(text).toContain("5 to 7 working days")

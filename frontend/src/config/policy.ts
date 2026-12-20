@@ -21,7 +21,8 @@ export const PEAK_FULL_REFUND_MIN_DAYS = 15 // 15 or more days -> 100%
 export const PEAK_PARTIAL_MIN_DAYS = 8 // 8 to 14 days     -> 50% (WhatsApp)
 // Under PEAK_PARTIAL_MIN_DAYS -> no refund.
 
-export const PEAK_DATES_LABEL = "24 Dec, 31 Dec and long weekends"
+// Add other peak dates here only after adding them to backend extraPeakRanges
+export const PEAK_DATES_LABEL = "24 Dec and 31 Dec"
 
 export const REFUND_WORKING_DAYS = "5 to 7 working days"
 
