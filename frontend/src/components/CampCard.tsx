@@ -60,7 +60,7 @@ function CampCard({ camp }: { camp: Camp }) {
         {/* Price and Book stay pinned to the bottom so cards of different content align. */}
         <div className="mt-auto flex items-center justify-between gap-2 pt-4">
 
-          <span className="text-green-500 font-bold text-lg">
+          <span className="text-green-700 dark:text-green-500 font-bold text-lg">
             ₹{camp.price}
             <span className="ml-1 text-xs font-normal text-gray-600 dark:text-gray-400">
               {priceBasisLabel(camp.priceBasis)}
@@ -73,7 +73,7 @@ function CampCard({ camp }: { camp: Camp }) {
             to={`/booking/${camp.id}`}
             aria-label={`Book ${camp.name}`}
             className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg
-                       bg-green-500 px-4 py-2 text-white transition hover:bg-green-600 active:scale-90"
+                       bg-green-700 px-4 py-2 text-white transition hover:bg-green-800 active:scale-90"
           >
             Book
           </Link>

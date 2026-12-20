@@ -16,6 +16,18 @@ const API = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\
 // The API host can be asleep on the first visit. After this long without an answer we say so.
 const WAKING_MESSAGE_DELAY_MS = 4000
 const SKELETON_COUNT = 2
+// A failed first request (network error or 5xx) is retried quietly: once after 3s, once more after 6s.
+// The error and its Retry button only appear when the last attempt has failed too.
+const RETRY_DELAYS_MS = [3000, 6000]
+
+// With 3 or more cards the list is a plain 1/2/3-column grid. With fewer, a 3-column grid would leave
+// an empty third column, so the same cards are centred in a wrapping row instead. Each card keeps the
+// exact width of one grid column (gap-6 = 1.5rem), so a card looks the same either way.
+const GRID_CLASS = "grid md:grid-cols-2 lg:grid-cols-3 gap-6"
+const CENTERED_CLASS = "flex flex-wrap justify-center gap-6"
+const CENTERED_CELL_CLASS = "grid w-full md:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)]"
+// In a full grid the wrapper must not exist as a box, so nothing changes for 3 or more cards.
+const GRID_CELL_CLASS = "contents"
 
 export type Camp = {
   id: number
@@ -51,6 +63,8 @@ function Home() {
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [slow, setSlow] = useState(false)
+  // A quiet automatic retry is waiting or in flight: keep the waking-up message up, hide the error.
+  const [retrying, setRetrying] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const { hash } = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -92,16 +106,28 @@ function Home() {
 
   useEffect(() => {
     const controller = new AbortController()
+    let retryTimer: ReturnType<typeof setTimeout> | undefined
     setLoading(true)
     setFailed(false)
+    setRetrying(false)
 
-    const loadCamps = async () => {
+    const loadCamps = async (retriesDone: number) => {
+      // Only a network error or a 5xx response is worth trying again. A 4xx, or a 200 with a body
+      // we cannot use, will not get better by waiting.
+      let retryable = false
       try {
-        const res = await fetch(`${API}/api/camps`, {
-          signal: controller.signal,
-        })
+        let res: Response
+        try {
+          res = await fetch(`${API}/api/camps`, { signal: controller.signal })
+        } catch (err) {
+          retryable = true
+          throw err
+        }
 
-        if (!res.ok) throw new Error("Failed to fetch camps")
+        if (!res.ok) {
+          retryable = res.status >= 500
+          throw new Error("Failed to fetch camps")
+        }
 
         const data = await res.json()
         if (!Array.isArray(data)) throw new Error("Unexpected response")
@@ -110,16 +136,28 @@ function Home() {
         // An empty live list must not leave an older non-empty one behind.
         if (data.length > 0) writeCampsCache(data)
         else clearCampsCache()
-      } catch (err: any) {
-        if (err?.name !== "AbortError") setFailed(true)
-      } finally {
+        setRetrying(false)
+        setLoading(false)
+      } catch {
         // An aborted request belongs to an effect that has already been replaced or unmounted.
-        if (!controller.signal.aborted) setLoading(false)
+        if (controller.signal.aborted) return
+
+        if (retryable && retriesDone < RETRY_DELAYS_MS.length) {
+          setRetrying(true)
+          retryTimer = setTimeout(() => void loadCamps(retriesDone + 1), RETRY_DELAYS_MS[retriesDone])
+          return
+        }
+        setRetrying(false)
+        setFailed(true)
+        setLoading(false)
       }
     }
 
-    loadCamps()
-    return () => controller.abort()
+    void loadCamps(0)
+    return () => {
+      controller.abort()
+      clearTimeout(retryTimer)
+    }
   }, [attempt])
 
   // Nothing to show yet and still waiting: after a few seconds, explain why.
@@ -132,8 +170,9 @@ function Home() {
     return () => clearTimeout(timer)
   }, [loading, loaded])
 
+  const centerCards = visibleCamps.length < 3
   const showSkeleton = loading && !loaded
-  const showWaking = showSkeleton && slow
+  const showWaking = showSkeleton && (slow || retrying)
   // With a list on screen a failed refresh is a note above it; without one it replaces the page body.
   const showLoadError = failed && !loading
 
@@ -155,9 +194,11 @@ function Home() {
 
         {/* ⛺ LOADING SKELETON */}
         {showSkeleton && (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className={SKELETON_COUNT < 3 ? CENTERED_CLASS : GRID_CLASS}>
             {Array.from({ length: SKELETON_COUNT }).map((_, i) => (
-              <CampCardSkeleton key={i} />
+              <div key={i} className={SKELETON_COUNT < 3 ? CENTERED_CELL_CLASS : GRID_CELL_CLASS}>
+                <CampCardSkeleton />
+              </div>
             ))}
           </div>
         )}
@@ -173,7 +214,7 @@ function Home() {
             <button
               type="button"
               onClick={() => setAttempt((n) => n + 1)}
-              className="mt-4 min-h-[44px] rounded-lg bg-green-500 px-4 py-2 text-white transition hover:bg-green-600"
+              className="mt-4 min-h-[44px] rounded-lg bg-green-700 px-4 py-2 text-white transition hover:bg-green-800"
             >
               Retry
             </button>
@@ -199,7 +240,7 @@ function Home() {
               <button
                 type="button"
                 onClick={() => selectFilter("all")}
-                className="mt-4 min-h-[44px] rounded-lg bg-green-500 px-4 py-2 text-white transition hover:bg-green-600"
+                className="mt-4 min-h-[44px] rounded-lg bg-green-700 px-4 py-2 text-white transition hover:bg-green-800"
               >
                 Show all
               </button>
@@ -213,10 +254,12 @@ function Home() {
             variants={containerVariants}
             initial="hidden"
             animate="show"
-            className="grid md:grid-cols-2 lg:grid-cols-3 gap-6"
+            className={centerCards ? CENTERED_CLASS : GRID_CLASS}
           >
             {visibleCamps.map((camp) => (
-              <CampCard key={camp.id} camp={camp} />
+              <div key={camp.id} className={centerCards ? CENTERED_CELL_CLASS : GRID_CELL_CLASS}>
+                <CampCard camp={camp} />
+              </div>
             ))}
           </motion.div>
         )}

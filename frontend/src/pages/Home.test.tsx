@@ -298,10 +298,25 @@ describe("Home slow first load", () => {
   })
 })
 
+// Lets pending promises settle, then moves the (fake) clock forward and lets the work it triggers settle.
+async function advance(ms: number) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms)
+  })
+}
+
 describe("Home load failure", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it("shows a friendly message and a Retry button that loads the list", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    // The first request and both quiet automatic retries fail; the manual Retry then succeeds.
     const fetchMock = vi
       .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
       .mockResolvedValueOnce({ ok: true, json: async () => [camp(1, "River Tents", "tent")] })
     vi.stubGlobal("fetch", fetchMock)
@@ -311,17 +326,19 @@ describe("Home load failure", () => {
         <Home />
       </MemoryRouter>,
     )
+    await advance(3000 + 6000)
 
-    const error = await screen.findByTestId("camps-error")
+    const error = screen.getByTestId("camps-error")
     expect(error.textContent).toContain("We couldn't load our camps just now")
     expect(error.textContent).not.toContain("Failed to fetch") // no raw error text for visitors
     expect(screen.queryAllByTestId("camp-skeleton")).toHaveLength(0)
 
     fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    await advance(0)
 
-    expect(await screen.findByRole("heading", { level: 2, name: "River Tents" })).toBeTruthy()
+    expect(screen.getByRole("heading", { level: 2, name: "River Tents" })).toBeTruthy()
     expect(screen.queryByTestId("camps-error")).toBeNull()
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
   })
 
   it("treats a non-OK response as a failure too", async () => {
@@ -335,6 +352,143 @@ describe("Home load failure", () => {
   })
 })
 
+describe("Home quiet auto-retry", () => {
+  const ok = (data: unknown[]) => ({ ok: true, status: 200, json: async () => data })
+  const http = (status: number) => ({ ok: false, status, json: async () => ({}) })
+  const networkError = () => new TypeError("Failed to fetch")
+  const renderPlain = () =>
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    )
+  const noErrorShown = () => {
+    expect(screen.queryByTestId("camps-error")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("succeeds on the 2nd attempt after 3s without ever showing the error", async () => {
+    const fetchMock = vi.fn().mockRejectedValueOnce(networkError()).mockResolvedValueOnce(ok([camp(1, "River Tents", "tent")]))
+    vi.stubGlobal("fetch", fetchMock)
+    renderPlain()
+
+    await advance(0)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    noErrorShown()
+    // Still loading, and the waking-up message is already up while the retry is pending.
+    expect(screen.getAllByTestId("camp-skeleton")).toHaveLength(2)
+    expect(screen.getByRole("status").textContent).toBe(WAKING)
+
+    await advance(2999)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    noErrorShown()
+
+    await advance(1)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole("heading", { level: 2, name: "River Tents" })).toBeTruthy()
+    noErrorShown()
+    expect(screen.getByRole("status").textContent).toBe("")
+  })
+
+  it("succeeds on the 3rd attempt after a further 6s, retrying a 5xx too, without showing the error", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(networkError())
+      .mockResolvedValueOnce(http(503))
+      .mockResolvedValueOnce(ok([camp(1, "River Tents", "tent")]))
+    vi.stubGlobal("fetch", fetchMock)
+    renderPlain()
+
+    await advance(3000)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    noErrorShown()
+    expect(screen.getByRole("status").textContent).toBe(WAKING) // kept visible across the retries
+
+    await advance(5999)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    noErrorShown()
+
+    await advance(1)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(screen.getByRole("heading", { level: 2, name: "River Tents" })).toBeTruthy()
+    noErrorShown()
+  })
+
+  it("shows the error and Retry only after the 3rd failure, and stops retrying", async () => {
+    const fetchMock = vi.fn().mockRejectedValueOnce(networkError()).mockResolvedValueOnce(http(500)).mockRejectedValue(networkError())
+    vi.stubGlobal("fetch", fetchMock)
+    renderPlain()
+
+    await advance(3000 + 5999)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    noErrorShown()
+
+    await advance(1)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(screen.getByTestId("camps-error").textContent).toContain("We couldn't load our camps just now")
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy()
+    expect(screen.queryAllByTestId("camp-skeleton")).toHaveLength(0)
+
+    await advance(60_000)
+    expect(fetchMock).toHaveBeenCalledTimes(3) // no fourth automatic attempt
+  })
+
+  it("does not retry a 404: the error shows straight away", async () => {
+    const fetchMock = vi.fn(async () => http(404))
+    vi.stubGlobal("fetch", fetchMock)
+    renderPlain()
+
+    await advance(0)
+    expect(screen.getByTestId("camps-error")).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy()
+
+    await advance(60_000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("clears the pending retry timer on unmount", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(networkError())
+    vi.stubGlobal("fetch", fetchMock)
+    const { unmount } = renderPlain()
+
+    await advance(0)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(vi.getTimerCount()).toBeGreaterThan(0) // the 3s retry is waiting
+
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
+
+    await advance(60_000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("a manual Retry starts a fresh cycle and cancels any timer from the old one", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(networkError())
+    vi.stubGlobal("fetch", fetchMock)
+    renderPlain()
+
+    await advance(3000 + 6000)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    await advance(0)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+    noErrorShown() // quiet again: the new cycle gets its own retries
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
+
+    await advance(3000 + 6000)
+    expect(fetchMock).toHaveBeenCalledTimes(6)
+    expect(screen.getByTestId("camps-error")).toBeTruthy()
+  })
+})
+
 describe("Home cached list (stale-while-revalidate)", () => {
   const seed = (camps: unknown[], savedAt = Date.now()) =>
     localStorage.setItem(CAMPS_CACHE_KEY, JSON.stringify({ savedAt, camps }))
@@ -345,6 +499,10 @@ describe("Home cached list (stale-while-revalidate)", () => {
       </MemoryRouter>,
     )
   const cardNames = () => names()
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
   it("renders cached cards instantly, then replaces them with the live response", async () => {
     seed([camp(1, "Cached Tents", "tent"), camp(2, "Cached Stay", "homestay")])
@@ -410,11 +568,13 @@ describe("Home cached list (stale-while-revalidate)", () => {
   })
 
   it("keeps the cached cards and offers Retry when the refresh fails", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
     seed([camp(1, "Cached Tents", "tent")])
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")))
     renderPlain()
+    await advance(3000 + 6000)
 
-    expect((await screen.findByTestId("camps-error")).textContent).toContain("last saved list")
+    expect(screen.getByTestId("camps-error").textContent).toContain("last saved list")
     expect(cardNames()).toEqual(["Cached Tents"])
     expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy()
   })

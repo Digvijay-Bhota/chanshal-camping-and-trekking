@@ -392,7 +392,7 @@ function Booking() {
           <h1 className="text-3xl font-bold">{camp.name}</h1>
           <p className="mt-2">📍 {camp.location}</p>
 
-          <p className="text-green-500 text-xl font-bold">
+          <p className="text-green-700 dark:text-green-500 text-xl font-bold">
             ₹{camp.price}
             <span className="ml-1 text-sm font-normal text-gray-500 dark:text-gray-400">
               {priceBasisLabel(camp.priceBasis)}
@@ -571,13 +571,13 @@ function Booking() {
 
             <div className="flex justify-between text-lg font-bold">
               <span>Total</span>
-              <span className="text-green-500">₹ {total}<SamplePriceTag /></span>
+              <span className="text-green-700 dark:text-green-500">₹ {total}<SamplePriceTag /></span>
             </div>
 
             <button
               onClick={handleSubmit}
               disabled={isSubmitDisabled}
-              className="w-full mt-3 bg-green-500 py-3 rounded text-lg hover:bg-green-600 transition disabled:opacity-50 font-semibold"
+              className="w-full mt-3 bg-green-700 py-3 rounded text-lg text-white hover:bg-green-800 transition disabled:opacity-50 font-semibold"
             >
               {submitting ? "Initializing Payment..." : "Proceed to Payment 💳"}
             </button>

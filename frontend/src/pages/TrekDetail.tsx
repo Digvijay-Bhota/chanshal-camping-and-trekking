@@ -25,7 +25,7 @@ function TrekNotFound() {
       <p className="mt-2 opacity-70">We couldn't find that trek. It may have moved or the link may be wrong.</p>
       <Link
         to="/treks"
-        className="mt-6 inline-block rounded-lg bg-green-500 px-4 py-2 text-white transition hover:bg-green-600"
+        className="mt-6 inline-block rounded-lg bg-green-700 px-4 py-2 text-white transition hover:bg-green-800"
       >
         Back to all treks
       </Link>
@@ -121,7 +121,7 @@ function TrekDetailView({ trek }: { trek: NonNullable<ReturnType<typeof findTrek
           href={trekWhatsappEnquiryUrl(trek)}
           target="_blank"
           rel="noopener noreferrer"
-          className="block rounded-lg bg-green-500 px-4 py-3 text-center font-semibold text-white transition hover:bg-green-600 sm:inline-block"
+          className="block rounded-lg bg-green-700 px-4 py-3 text-center font-semibold text-white transition hover:bg-green-800 sm:inline-block"
         >
           Enquire on WhatsApp
         </a>

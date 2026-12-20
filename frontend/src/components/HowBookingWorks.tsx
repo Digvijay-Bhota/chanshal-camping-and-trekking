@@ -20,7 +20,7 @@ function HowBookingWorks() {
           <li key={step.title} className="flex items-start gap-3 rounded-xl bg-gray-100 p-4 dark:bg-gray-800">
             <span
               aria-hidden="true"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-500 font-bold text-white"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-700 font-bold text-white"
             >
               {index + 1}
             </span>

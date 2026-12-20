@@ -26,7 +26,7 @@ export function TrekCard({ trek }: { trek: Trek }) {
 
         <Link
           to={`/treks/${trek.slug}`}
-          className="mt-auto flex min-h-[44px] items-center justify-center rounded-lg bg-green-500 px-4 py-2 text-center text-white transition hover:bg-green-600"
+          className="mt-auto flex min-h-[44px] items-center justify-center rounded-lg bg-green-700 px-4 py-2 text-center text-white transition hover:bg-green-800"
         >
           View details
         </Link>

@@ -117,7 +117,7 @@ function Navbar() {
 
   const linkStyle = (path: string) =>
     location.pathname.startsWith(path)
-      ? "text-green-500 font-semibold"
+      ? "text-green-700 dark:text-green-500 font-semibold"
       : "hover:text-green-500"
 
   return (
