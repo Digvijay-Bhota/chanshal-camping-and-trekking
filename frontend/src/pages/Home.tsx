@@ -6,6 +6,8 @@ import { motion } from "framer-motion"
 import CampCardSkeleton from "../components/CampCardSkeleton"
 import type { PriceBasis } from "../utils/pricing"
 import Events from "../components/Events"
+import HomeTreks from "../components/HomeTreks"
+import HowBookingWorks from "../components/HowBookingWorks"
 import StayTypeFilter from "../components/StayTypeFilter"
 import { parseStayFilter, stayKindOf, type StayFilter } from "../utils/stayType"
 import { clearCampsCache, readCampsCache, writeCampsCache } from "../utils/campsCache"
@@ -221,6 +223,8 @@ function Home() {
 
       </div>
 
+      <HowBookingWorks />
+      <HomeTreks />
       <Events />
     </div>
   )

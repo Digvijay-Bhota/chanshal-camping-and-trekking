@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom"
 import Home from "./Home"
 import StayTypeFilter from "../components/StayTypeFilter"
+import { TREKS, formatDuration } from "../config/treks"
 import { CAMPS_CACHE_KEY, CAMPS_CACHE_MAX_AGE_MS } from "../utils/campsCache"
 import { parseStayFilter, stayKindOf } from "../utils/stayType"
 
@@ -430,5 +431,32 @@ describe("Home cached list (stale-while-revalidate)", () => {
     // Prices and availability on /booking/:id must be live. Guard against someone wiring the cache in.
     expect(bookingSource).not.toContain("campsCache")
     expect(bookingSource).not.toContain("localStorage")
+  })
+})
+
+describe("Home treks teaser and booking steps", () => {
+  it("lists up to 3 treks from config with difficulty, duration and a link to /treks", async () => {
+    mockCamps(MIXED)
+    await renderHome()
+
+    const section = screen.getByRole("region", { name: "Treks" })
+    const items = within(section).getAllByRole("listitem")
+    expect(items).toHaveLength(3)
+    TREKS.slice(0, 3).forEach((trek, i) => {
+      expect(within(items[i]).getByRole("heading", { level: 3, name: trek.name })).toBeTruthy()
+      expect(items[i].textContent).toContain(`${trek.difficulty} · ${formatDuration(trek.durationDays)}`)
+    })
+    expect(within(section).getByRole("link", { name: "See all treks" }).getAttribute("href")).toBe("/treks")
+  })
+
+  it("explains booking in 3 steps and links to the cancellation policy", async () => {
+    mockCamps(MIXED)
+    await renderHome()
+
+    const section = screen.getByRole("region", { name: "How booking works" })
+    expect(within(section).getAllByRole("listitem")).toHaveLength(3)
+    expect(
+      within(section).getByRole("link", { name: /cancellation and refund policy/i }).getAttribute("href"),
+    ).toBe("/refund-policy")
   })
 })
