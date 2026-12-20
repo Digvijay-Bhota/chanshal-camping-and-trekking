@@ -39,6 +39,7 @@ import {
 } from "./modules/users/user.repository"
 import { hashPassword, verifyPassword } from "./modules/users/password.util"
 import { resolveStay, todayInIndia } from "./modules/bookings/stay-dates"
+import { evaluateCancellation, cancellationBlockedMessage } from "./config/cancellation-policy"
 import { startExpirySweep } from "./modules/bookings/expiry-sweep"
 import { startRefundRecoverySweep } from "./modules/payments/refund-recovery-sweep"
 import { signAuthToken } from "./modules/auth/auth.util"
@@ -1131,6 +1132,19 @@ app.post(
   },
 )
 
+// What the guest may do about cancelling this booking. The window only applies to paid
+// bookings; an unpaid one can always be cancelled. Same decision the DELETE route enforces.
+function cancellationInfoFor(booking: Booking, today: string) {
+  const decision = evaluateCancellation(booking.checkIn, booking.checkOut, today)
+  const { allowed, cutoffDays, isPeak, daysBefore } = decision
+  return {
+    allowed: booking.paymentStatus === "paid" ? allowed : true,
+    cutoffDays,
+    isPeak,
+    daysBefore,
+  }
+}
+
 // 📄 GET BOOKINGS (FOR AUTHENTICATED USER)
 app.get(
   "/api/bookings",
@@ -1152,6 +1166,8 @@ app.get(
       const dbBookings = await findBookingsByUserId(userId)
       const properties = await findAllPropertiesForAdmin()
       const propertiesMap = new Map(properties.map(p => [p.id, p]))
+
+      const today = todayInIndia()
 
       const fullBookings = dbBookings.map((b: Booking) => {
         const property = propertiesMap.get(b.propertyId)
@@ -1182,6 +1198,7 @@ app.get(
           status: b.status,
           paymentStatus: b.paymentStatus,
           camp,
+          cancellationInfo: cancellationInfoFor(b, today),
         }
       })
 
@@ -1325,6 +1342,13 @@ app.delete(
       }
 
       if (booking.paymentStatus === "paid") {
+        // Cancellation window: checked before any refund or status change, so a blocked
+        // request leaves the booking and payment untouched.
+        const decision = evaluateCancellation(booking.checkIn, booking.checkOut, todayInIndia())
+        if (!decision.allowed) {
+          return res.status(409).json({ message: cancellationBlockedMessage(decision) })
+        }
+
         const refundResult = await processFullRefundAndCancellation(id, userId)
 
         if (refundResult.status === "success") {
