@@ -1,5 +1,7 @@
 import { Link, useParams } from "react-router-dom"
 import { findTrekBySlug, formatDuration, trekWhatsappEnquiryUrl } from "../config/treks"
+import { TREK_NOT_FOUND_META, trekMeta } from "../config/seo"
+import { useDocumentMeta } from "../utils/useDocumentMeta"
 import { useDocumentTitle } from "../utils/useDocumentTitle"
 import SampleDetailsBadge from "../components/SampleDetailsBadge"
 import TrekCover from "../components/TrekCover"
@@ -14,7 +16,8 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 function TrekNotFound() {
-  useDocumentTitle("Trek not found | Chanshal Camping & Trekking")
+  useDocumentTitle(TREK_NOT_FOUND_META.title)
+  useDocumentMeta({ description: TREK_NOT_FOUND_META.description })
 
   return (
     <div className="container pt-24 pb-10 text-center">
@@ -42,7 +45,9 @@ function TrekDetail() {
 }
 
 function TrekDetailView({ trek }: { trek: NonNullable<ReturnType<typeof findTrekBySlug>> }) {
-  useDocumentTitle(`${trek.name} | Treks | Chanshal Camping & Trekking`)
+  const meta = trekMeta(trek)
+  useDocumentTitle(meta.title)
+  useDocumentMeta({ description: meta.description })
 
   return (
     <div className="pt-24 pb-10">

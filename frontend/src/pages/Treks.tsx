@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom"
 import { TREKS, formatDuration, type Trek } from "../config/treks"
+import { TREKS_META } from "../config/seo"
+import { useDocumentMeta } from "../utils/useDocumentMeta"
 import { useDocumentTitle } from "../utils/useDocumentTitle"
 import SampleDetailsBadge from "../components/SampleDetailsBadge"
 import TrekCover from "../components/TrekCover"
@@ -33,7 +35,8 @@ function TrekCard({ trek }: { trek: Trek }) {
 }
 
 function Treks() {
-  useDocumentTitle("Treks | Chanshal Camping & Trekking")
+  useDocumentTitle(TREKS_META.title)
+  useDocumentMeta({ description: TREKS_META.description })
 
   return (
     <div className="pt-24 pb-10">

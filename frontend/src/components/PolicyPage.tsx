@@ -4,6 +4,8 @@ import {
   LAST_UPDATED,
   type PolicyPageContent,
 } from "../config/policy"
+import { policyMeta } from "../config/seo"
+import { useDocumentMeta } from "../utils/useDocumentMeta"
 import { useDocumentTitle } from "../utils/useDocumentTitle"
 
 const OTHER_PAGES = [
@@ -14,7 +16,9 @@ const OTHER_PAGES = [
 
 // Shared layout for /refund-policy, /terms and /privacy. Content comes from config/policy.ts.
 function PolicyPage({ content }: { content: PolicyPageContent }) {
-  useDocumentTitle(content.documentTitle)
+  const meta = policyMeta(content)
+  useDocumentTitle(meta.title)
+  useDocumentMeta({ description: meta.description })
 
   return (
     <div className="pt-24 pb-10">
