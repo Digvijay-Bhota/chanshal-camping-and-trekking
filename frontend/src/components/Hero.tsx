@@ -46,8 +46,8 @@ function Hero() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.4, duration: 0.6 }}
           onClick={scrollToCamps}
-          className="bg-green-500 px-8 py-3 rounded-xl text-lg
-                     hover:bg-green-600 transition
+          className="bg-green-700 px-8 py-3 rounded-xl text-lg
+                     hover:bg-green-800 transition
                      shadow-lg hover:scale-105"
         >
           Start Your Journey

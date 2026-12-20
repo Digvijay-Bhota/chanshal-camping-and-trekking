@@ -53,7 +53,7 @@ function EventCard({ event }: { event: EventInfo }) {
         href={whatsappEnquiryUrl(event)}
         target="_blank"
         rel="noopener noreferrer"
-        className="mt-auto inline-block rounded-lg bg-green-500 px-4 py-2 text-center text-white transition hover:bg-green-600"
+        className="mt-auto inline-block rounded-lg bg-green-700 px-4 py-2 text-center text-white transition hover:bg-green-800"
       >
         Enquire on WhatsApp
       </a>

@@ -123,8 +123,8 @@ function ChangePassword() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full mt-4 bg-green-500 py-3 rounded
-                     hover:bg-green-600 transition
+          className="w-full mt-4 bg-green-700 py-3 rounded
+                     hover:bg-green-800 transition
                      disabled:opacity-50 font-semibold text-white"
         >
           {loading ? "Saving..." : "Change password"}

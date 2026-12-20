@@ -173,7 +173,7 @@ function Home() {
             <button
               type="button"
               onClick={() => setAttempt((n) => n + 1)}
-              className="mt-4 min-h-[44px] rounded-lg bg-green-500 px-4 py-2 text-white transition hover:bg-green-600"
+              className="mt-4 min-h-[44px] rounded-lg bg-green-700 px-4 py-2 text-white transition hover:bg-green-800"
             >
               Retry
             </button>
@@ -199,7 +199,7 @@ function Home() {
               <button
                 type="button"
                 onClick={() => selectFilter("all")}
-                className="mt-4 min-h-[44px] rounded-lg bg-green-500 px-4 py-2 text-white transition hover:bg-green-600"
+                className="mt-4 min-h-[44px] rounded-lg bg-green-700 px-4 py-2 text-white transition hover:bg-green-800"
               >
                 Show all
               </button>

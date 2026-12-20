@@ -51,7 +51,7 @@ function PolicyPage({ content }: { content: PolicyPageContent }) {
           href={CONTACT_WHATSAPP_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="block rounded-lg bg-green-500 px-4 py-3 text-center font-semibold text-white transition hover:bg-green-600 sm:inline-block"
+          className="block rounded-lg bg-green-700 px-4 py-3 text-center font-semibold text-white transition hover:bg-green-800 sm:inline-block"
         >
           Contact us on WhatsApp
         </a>

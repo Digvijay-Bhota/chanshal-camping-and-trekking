@@ -292,7 +292,7 @@ function MyBookings() {
 
       <h1 className="text-3xl font-bold mb-2">My Bookings 📋</h1>
 
-      <h2 className="text-green-500 font-bold mb-6 text-lg">
+      <h2 className="text-green-700 dark:text-green-500 font-bold mb-6 text-lg">
         Total Spent: ₹ {formatCurrency(totalSpent)}
         <SamplePriceTag />
       </h2>
@@ -414,7 +414,7 @@ function MyBookings() {
 
                   <div className="flex items-center justify-between pt-1">
                     <span className="text-xs text-gray-500 dark:text-gray-300 uppercase font-semibold">Total</span>
-                    <span className="text-green-500 dark:text-green-400 font-bold text-lg">
+                    <span className="text-green-700 dark:text-green-400 font-bold text-lg">
                       ₹ {formatCurrency(b.total)}
                       <SamplePriceTag />
                     </span>
