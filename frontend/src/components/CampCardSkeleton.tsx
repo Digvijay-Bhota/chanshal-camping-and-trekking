@@ -2,7 +2,7 @@ function CampCardSkeleton() {
   return (
     <div className="rounded-xl overflow-hidden shadow-lg bg-gray-200 dark:bg-gray-700 animate-pulse">
 
-      <div className="h-48 w-full bg-gray-300 dark:bg-gray-600" />
+      <div className="aspect-[16/10] w-full bg-gray-300 dark:bg-gray-600" />
 
       <div className="p-4 space-y-3">
         <div className="h-5 w-3/4 bg-gray-300 dark:bg-gray-600 rounded" />

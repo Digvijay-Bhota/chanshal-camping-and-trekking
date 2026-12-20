@@ -23,11 +23,11 @@ function CampCard({ camp }: { camp: Camp }) {
       initial="hidden"
       animate="show"
       whileHover={{ y: -8, scale: 1.02 }}
-      className="group bg-gray-100 dark:bg-gray-800 rounded-xl overflow-hidden
+      className="group flex h-full flex-col bg-gray-100 dark:bg-gray-800 rounded-xl overflow-hidden
                  shadow-lg hover:shadow-2xl hover:shadow-green-500/20 transition"
     >
       {/* 🖼 IMAGE */}
-      <div className="relative overflow-hidden">
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-gray-200 dark:bg-gray-700">
 
         <motion.img
           layoutId={`camp-image-${camp.id}`}
@@ -35,7 +35,7 @@ function CampCard({ camp }: { camp: Camp }) {
           alt={camp.name}
           onLoad={() => setLoaded(true)}
           className={`
-            h-48 w-full object-cover
+            h-full w-full object-cover
             transition duration-700
             group-hover:scale-110
             ${loaded ? "blur-0 scale-100" : "blur-md scale-110"}
@@ -47,17 +47,18 @@ function CampCard({ camp }: { camp: Camp }) {
       </div>
 
       {/* 📦 CONTENT */}
-      <div className="p-4 space-y-2">
+      <div className="flex flex-1 flex-col p-4">
 
-        <h2 className="text-xl font-semibold line-clamp-1">
+        <h2 className="text-xl font-semibold line-clamp-1 mb-2">
           {camp.name}
         </h2>
 
-        <p className="text-sm opacity-70">
+        <p className="text-sm opacity-70 line-clamp-1">
           📍 {camp.location}
         </p>
 
-        <div className="flex items-center justify-between pt-2">
+        {/* Price and Book stay pinned to the bottom so cards of different content align. */}
+        <div className="mt-auto flex items-center justify-between gap-2 pt-4">
 
           <span className="text-green-500 font-bold text-lg">
             ₹{camp.price}
