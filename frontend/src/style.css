@@ -16,6 +16,19 @@ body {
   color: white;
 }
 
+/* Visible keyboard focus on every button and link. :where() keeps specificity at zero so a component
+   can still override it. Contrast: green-700 is 5.0:1 on white and 4.5:1 on gray-100; green-400 is
+   10:1 on gray-900 and 8.4:1 on gray-800 (3:1 is the minimum for UI outlines). */
+@layer base {
+  :where(a, button, summary, [role="button"]):focus-visible {
+    outline: 2px solid #15803d;
+    outline-offset: 2px;
+  }
+  .dark :where(a, button, summary, [role="button"]):focus-visible {
+    outline-color: #4ade80;
+  }
+}
+
 @layer components {
   .card {
     @apply rounded-xl shadow-lg p-4 bg-gray-100 dark:bg-gray-800;

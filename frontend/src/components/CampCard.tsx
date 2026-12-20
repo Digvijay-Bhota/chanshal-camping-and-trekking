@@ -23,19 +23,19 @@ function CampCard({ camp }: { camp: Camp }) {
       initial="hidden"
       animate="show"
       whileHover={{ y: -8, scale: 1.02 }}
-      className="group bg-gray-100 dark:bg-gray-800 rounded-xl overflow-hidden
+      className="group flex h-full flex-col bg-gray-100 dark:bg-gray-800 rounded-xl overflow-hidden
                  shadow-lg hover:shadow-2xl hover:shadow-green-500/20 transition"
     >
       {/* 🖼 IMAGE */}
-      <div className="relative overflow-hidden">
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-gray-200 dark:bg-gray-700">
 
         <motion.img
           layoutId={`camp-image-${camp.id}`}
           src={camp.image}
-          alt={camp.name}
+          alt={`Photo of ${camp.name} in ${camp.location}`}
           onLoad={() => setLoaded(true)}
           className={`
-            h-48 w-full object-cover
+            h-full w-full object-cover
             transition duration-700
             group-hover:scale-110
             ${loaded ? "blur-0 scale-100" : "blur-md scale-110"}
@@ -47,33 +47,35 @@ function CampCard({ camp }: { camp: Camp }) {
       </div>
 
       {/* 📦 CONTENT */}
-      <div className="p-4 space-y-2">
+      <div className="flex flex-1 flex-col p-4">
 
-        <h2 className="text-xl font-semibold line-clamp-1">
+        <h2 className="text-xl font-semibold line-clamp-1 mb-2">
           {camp.name}
         </h2>
 
-        <p className="text-sm opacity-70">
+        <p className="text-sm opacity-70 line-clamp-1">
           📍 {camp.location}
         </p>
 
-        <div className="flex items-center justify-between pt-2">
+        {/* Price and Book stay pinned to the bottom so cards of different content align. */}
+        <div className="mt-auto flex items-center justify-between gap-2 pt-4">
 
           <span className="text-green-500 font-bold text-lg">
             ₹{camp.price}
-            <span className="ml-1 text-xs font-normal text-gray-500 dark:text-gray-400">
+            <span className="ml-1 text-xs font-normal text-gray-600 dark:text-gray-400">
               {priceBasisLabel(camp.priceBasis)}
             </span>
             <SamplePriceTag />
           </span>
 
-          <Link to={`/booking/${camp.id}`}>
-            <motion.button
-              whileTap={{ scale: 0.9 }}
-              className="bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600 transition"
-            >
-              Book
-            </motion.button>
+          {/* The link is the button: one focus stop, and a 44px minimum tap target. */}
+          <Link
+            to={`/booking/${camp.id}`}
+            aria-label={`Book ${camp.name}`}
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg
+                       bg-green-500 px-4 py-2 text-white transition hover:bg-green-600 active:scale-90"
+          >
+            Book
           </Link>
 
         </div>

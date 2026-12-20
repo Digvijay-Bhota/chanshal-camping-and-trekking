@@ -6,9 +6,16 @@ import { motion } from "framer-motion"
 import CampCardSkeleton from "../components/CampCardSkeleton"
 import type { PriceBasis } from "../utils/pricing"
 import Events from "../components/Events"
+import HomeTreks from "../components/HomeTreks"
+import HowBookingWorks from "../components/HowBookingWorks"
 import StayTypeFilter from "../components/StayTypeFilter"
 import { parseStayFilter, stayKindOf, type StayFilter } from "../utils/stayType"
+import { clearCampsCache, readCampsCache, writeCampsCache } from "../utils/campsCache"
 const API = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "")
+
+// The API host can be asleep on the first visit. After this long without an answer we say so.
+const WAKING_MESSAGE_DELAY_MS = 4000
+const SKELETON_COUNT = 2
 
 export type Camp = {
   id: number
@@ -34,9 +41,17 @@ const containerVariants = {
 }
 
 function Home() {
-  const [camps, setCamps] = useState<Camp[]>([])
+  // Last good list from a previous visit (at most 24h old), read once before the first paint.
+  // It is shown straight away and replaced as soon as the live response arrives.
+  const [cached] = useState(readCampsCache)
+  const [camps, setCamps] = useState<Camp[]>(cached ?? [])
+  // `loaded`: we have a list to show (cached or live). `loading`: a request is in flight.
+  // `failed`: the last request failed.
+  const [loaded, setLoaded] = useState(cached !== null)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [slow, setSlow] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const { hash } = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -77,6 +92,8 @@ function Home() {
 
   useEffect(() => {
     const controller = new AbortController()
+    setLoading(true)
+    setFailed(false)
 
     const loadCamps = async () => {
       try {
@@ -87,19 +104,38 @@ function Home() {
         if (!res.ok) throw new Error("Failed to fetch camps")
 
         const data = await res.json()
+        if (!Array.isArray(data)) throw new Error("Unexpected response")
         setCamps(data)
+        setLoaded(true)
+        // An empty live list must not leave an older non-empty one behind.
+        if (data.length > 0) writeCampsCache(data)
+        else clearCampsCache()
       } catch (err: any) {
-        if (err.name !== "AbortError") {
-          setError(err.message)
-        }
+        if (err?.name !== "AbortError") setFailed(true)
       } finally {
-        setLoading(false)
+        // An aborted request belongs to an effect that has already been replaced or unmounted.
+        if (!controller.signal.aborted) setLoading(false)
       }
     }
 
     loadCamps()
     return () => controller.abort()
-  }, [])
+  }, [attempt])
+
+  // Nothing to show yet and still waiting: after a few seconds, explain why.
+  useEffect(() => {
+    if (!loading || loaded) {
+      setSlow(false)
+      return
+    }
+    const timer = setTimeout(() => setSlow(true), WAKING_MESSAGE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [loading, loaded])
+
+  const showSkeleton = loading && !loaded
+  const showWaking = showSkeleton && slow
+  // With a list on screen a failed refresh is a note above it; without one it replaces the page body.
+  const showLoadError = failed && !loading
 
   return (
     <div className="bg-white text-black dark:bg-gray-900 dark:text-white">
@@ -112,29 +148,45 @@ function Home() {
           Popular Camps
         </h1>
 
+        {/* Polite status for screen readers; the text only appears when the server is slow. */}
+        <p role="status" className={`text-center text-sm opacity-80 ${showWaking ? "-mt-4 mb-6" : ""}`}>
+          {showWaking ? "Waking up our server. This can take a few seconds on the first visit." : ""}
+        </p>
+
         {/* ⛺ LOADING SKELETON */}
-       {loading && (
-  <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-    {Array.from({ length: 6 }).map((_, i) => (
-      <CampCardSkeleton key={i} />
-    ))}
-  </div>
-)}
+        {showSkeleton && (
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {Array.from({ length: SKELETON_COUNT }).map((_, i) => (
+              <CampCardSkeleton key={i} />
+            ))}
+          </div>
+        )}
 
         {/* ❌ ERROR */}
-        {error && (
-          <div className="text-center text-red-500 text-lg">
-            {error}
+        {showLoadError && (
+          <div role="alert" className={`text-center ${loaded ? "pb-6" : "py-10"}`} data-testid="camps-error">
+            <p className="text-lg">
+              {loaded
+                ? "We couldn't refresh the latest details. You are seeing the last saved list."
+                : "We couldn't load our camps just now. Please check your connection and try again."}
+            </p>
+            <button
+              type="button"
+              onClick={() => setAttempt((n) => n + 1)}
+              className="mt-4 min-h-[44px] rounded-lg bg-green-500 px-4 py-2 text-white transition hover:bg-green-600"
+            >
+              Retry
+            </button>
           </div>
         )}
 
         {/* 🏷 STAY TYPE FILTER */}
-        {!loading && !error && canFilter && (
+        {loaded && canFilter && (
           <StayTypeFilter value={filter} counts={counts} onChange={selectFilter} />
         )}
 
         {/* 📭 EMPTY STATE */}
-        {!loading && !error && visibleCamps.length === 0 && (
+        {loaded && visibleCamps.length === 0 && (
           <div className="text-center py-10" data-testid="camps-empty">
             <p className="text-lg">
               {filter === "tent"
@@ -147,7 +199,7 @@ function Home() {
               <button
                 type="button"
                 onClick={() => selectFilter("all")}
-                className="mt-4 rounded-lg bg-green-500 px-4 py-2 text-white transition hover:bg-green-600"
+                className="mt-4 min-h-[44px] rounded-lg bg-green-500 px-4 py-2 text-white transition hover:bg-green-600"
               >
                 Show all
               </button>
@@ -156,7 +208,7 @@ function Home() {
         )}
 
         {/* ✅ CAMPS WITH STAGGER */}
-        {!loading && !error && visibleCamps.length > 0 && (
+        {loaded && visibleCamps.length > 0 && (
           <motion.div
             variants={containerVariants}
             initial="hidden"
@@ -171,6 +223,8 @@ function Home() {
 
       </div>
 
+      <HowBookingWorks />
+      <HomeTreks />
       <Events />
     </div>
   )

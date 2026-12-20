@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import bookingSource from "./Booking.tsx?raw"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom"
 import Home from "./Home"
+import StayTypeFilter from "../components/StayTypeFilter"
+import SamplePriceTag from "../components/SamplePriceTag"
+import { TREKS, formatDuration } from "../config/treks"
+import { CAMPS_CACHE_KEY, CAMPS_CACHE_MAX_AGE_MS } from "../utils/campsCache"
 import { parseStayFilter, stayKindOf } from "../utils/stayType"
 
 const camp = (id: number, name: string, propertyType?: string) => ({
@@ -63,10 +68,13 @@ const chip = (label: RegExp) => screen.getByRole("button", { name: label })
 
 beforeEach(() => {
   vi.stubGlobal("scrollTo", vi.fn())
+  localStorage.clear() // the list is cached between visits; start every test cold
 })
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  localStorage.clear()
 })
 
 describe("stay type helpers", () => {
@@ -151,7 +159,9 @@ describe("Home stay-type filter", () => {
     mockCamps([camp(1, "Hill Homestay", "homestay")])
     await renderHome("/?type=tent")
 
-    expect(chip(/^Tents \(0\)$/).getAttribute("aria-pressed")).toBe("true")
+    // Only one kind exists, so there is nothing to filter between: no chip row, but the empty state
+    // and its Show all button still work.
+    expect(screen.queryByRole("group", { name: "Filter by stay type" })).toBeNull()
     expect(screen.getByTestId("camps-empty").textContent).toContain("No tents are available right now.")
     expect(names()).toEqual([])
 
@@ -159,6 +169,14 @@ describe("Home stay-type filter", () => {
     expect(screen.queryByTestId("camps-empty")).toBeNull()
     expect(names()).toEqual(["Hill Homestay"])
     expect(screen.getByTestId("search").textContent).toBe("")
+  })
+
+  it("hides the whole chip row when only one kind has items", async () => {
+    mockCamps([camp(1, "Hill Homestay", "homestay"), camp(2, "Valley Lodge", "lodge")])
+    await renderHome()
+
+    expect(screen.queryByRole("group", { name: "Filter by stay type" })).toBeNull()
+    expect(names()).toEqual(["Hill Homestay", "Valley Lodge"])
   })
 
   it("keeps the Sample price label and per-person/per-room wording on cards", async () => {
@@ -175,5 +193,313 @@ describe("Home stay-type filter", () => {
 
     expect(screen.queryByRole("group", { name: "Filter by stay type" })).toBeNull()
     expect(names()).toEqual(["Old API Camp", "Old API Stay"])
+  })
+})
+
+describe("StayTypeFilter visibility", () => {
+  const noop = () => undefined
+  const row = () => screen.queryByRole("group", { name: "Filter by stay type" })
+
+  it("renders every chip when both kinds have items", () => {
+    render(<StayTypeFilter value="all" counts={{ all: 3, stay: 2, tent: 1 }} onChange={noop} />)
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["All (3)", "Stays (2)", "Tents (1)"])
+  })
+
+  it("hides the row when a kind has zero items, even if that kind is the active one", () => {
+    // One kind with items means nothing to choose between. The active-but-empty chip is not kept
+    // either, because the page shows its own empty state with a Show all button instead.
+    const { rerender } = render(<StayTypeFilter value="all" counts={{ all: 3, stay: 3, tent: 0 }} onChange={noop} />)
+    expect(row()).toBeNull()
+    rerender(<StayTypeFilter value="tent" counts={{ all: 3, stay: 3, tent: 0 }} onChange={noop} />)
+    expect(row()).toBeNull()
+  })
+
+  it("hides the row when there are no items at all", () => {
+    render(<StayTypeFilter value="all" counts={{ all: 0, stay: 0, tent: 0 }} onChange={noop} />)
+    expect(row()).toBeNull()
+  })
+})
+
+// A request we resolve or reject by hand, to test the in-between states.
+function deferredFetch() {
+  let resolve!: (data: unknown[]) => void
+  let reject!: (err: Error) => void
+  const promise = new Promise<unknown[]>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  const fetchMock = vi.fn(async () => ({ ok: true, json: () => promise }))
+  vi.stubGlobal("fetch", fetchMock)
+  return { resolve, reject, fetchMock }
+}
+
+const WAKING = "Waking up our server. This can take a few seconds on the first visit."
+
+describe("Home slow first load", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("shows 2 skeleton cards while the list is loading", () => {
+    deferredFetch()
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    )
+    expect(screen.getAllByTestId("camp-skeleton")).toHaveLength(2)
+  })
+
+  it("shows the waking-up message (role=status) only after 4 seconds, and removes it when the list arrives", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    const { resolve } = deferredFetch()
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    )
+
+    // The live region exists from the start (so screen readers will announce it) but is empty.
+    const status = screen.getByRole("status")
+    expect(status.textContent).toBe("")
+
+    act(() => {
+      vi.advanceTimersByTime(3999)
+    })
+    expect(screen.queryByText(WAKING)).toBeNull()
+
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(screen.getByRole("status").textContent).toBe(WAKING)
+
+    await act(async () => {
+      resolve([camp(1, "River Tents", "tent")])
+    })
+    expect(screen.queryByText(WAKING)).toBeNull()
+    expect(screen.getByRole("heading", { level: 2, name: "River Tents" })).toBeTruthy()
+  })
+
+  it("does not show the waking-up message when the list arrives in time", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    const { resolve } = deferredFetch()
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    )
+    await act(async () => {
+      resolve([camp(1, "River Tents", "tent")])
+    })
+    act(() => {
+      vi.advanceTimersByTime(10_000)
+    })
+    expect(screen.queryByText(WAKING)).toBeNull()
+  })
+})
+
+describe("Home load failure", () => {
+  it("shows a friendly message and a Retry button that loads the list", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({ ok: true, json: async () => [camp(1, "River Tents", "tent")] })
+    vi.stubGlobal("fetch", fetchMock)
+
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    )
+
+    const error = await screen.findByTestId("camps-error")
+    expect(error.textContent).toContain("We couldn't load our camps just now")
+    expect(error.textContent).not.toContain("Failed to fetch") // no raw error text for visitors
+    expect(screen.queryAllByTestId("camp-skeleton")).toHaveLength(0)
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+
+    expect(await screen.findByRole("heading", { level: 2, name: "River Tents" })).toBeTruthy()
+    expect(screen.queryByTestId("camps-error")).toBeNull()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it("treats a non-OK response as a failure too", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, json: async () => ({}) })))
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeTruthy()
+  })
+})
+
+describe("Home cached list (stale-while-revalidate)", () => {
+  const seed = (camps: unknown[], savedAt = Date.now()) =>
+    localStorage.setItem(CAMPS_CACHE_KEY, JSON.stringify({ savedAt, camps }))
+  const renderPlain = () =>
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    )
+  const cardNames = () => names()
+
+  it("renders cached cards instantly, then replaces them with the live response", async () => {
+    seed([camp(1, "Cached Tents", "tent"), camp(2, "Cached Stay", "homestay")])
+    const { resolve } = deferredFetch()
+    renderPlain()
+
+    // No await: the cards are in the very first render, before the request has answered.
+    expect(cardNames()).toEqual(["Cached Tents", "Cached Stay"])
+    expect(screen.queryAllByTestId("camp-skeleton")).toHaveLength(0)
+    expect(screen.getByText("₹1001")).toBeTruthy()
+
+    await act(async () => {
+      resolve([{ ...camp(1, "Live Tents", "tent"), price: 2500 }, camp(2, "Cached Stay", "homestay")])
+    })
+    expect(cardNames()).toEqual(["Live Tents", "Cached Stay"])
+    expect(screen.getByText("₹2500")).toBeTruthy()
+    expect(screen.queryByText("₹1001")).toBeNull()
+  })
+
+  it("writes the live response to the versioned cache key", async () => {
+    mockCamps(MIXED)
+    await renderHome()
+
+    const stored = JSON.parse(localStorage.getItem(CAMPS_CACHE_KEY)!)
+    expect(CAMPS_CACHE_KEY).toMatch(/:v\d+$/)
+    expect(stored.camps.map((c: { name: string }) => c.name)).toEqual(MIXED.map((c) => c.name))
+    expect(Math.abs(stored.savedAt - Date.now())).toBeLessThan(5000)
+  })
+
+  it("ignores a cache older than 24 hours", () => {
+    seed([camp(1, "Old Tents", "tent")], Date.now() - CAMPS_CACHE_MAX_AGE_MS - 1000)
+    deferredFetch()
+    renderPlain()
+
+    expect(cardNames()).toEqual([])
+    expect(screen.getAllByTestId("camp-skeleton")).toHaveLength(2)
+  })
+
+  it("ignores an entry saved under another version, and corrupt or malformed entries", () => {
+    localStorage.setItem("chanshal:camps:v0", JSON.stringify({ savedAt: Date.now(), camps: [camp(1, "Old Shape")] }))
+    localStorage.setItem(CAMPS_CACHE_KEY, "{not json")
+    deferredFetch()
+    const { unmount } = renderPlain()
+    expect(cardNames()).toEqual([])
+    unmount()
+
+    seed([{ id: "x", name: 5 }])
+    renderPlain()
+    expect(cardNames()).toEqual([])
+  })
+
+  it("keeps working when localStorage throws on every call", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("denied")
+    })
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota")
+    })
+    mockCamps(MIXED)
+    await renderHome()
+
+    expect(names()).toHaveLength(4)
+  })
+
+  it("keeps the cached cards and offers Retry when the refresh fails", async () => {
+    seed([camp(1, "Cached Tents", "tent")])
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")))
+    renderPlain()
+
+    expect((await screen.findByTestId("camps-error")).textContent).toContain("last saved list")
+    expect(cardNames()).toEqual(["Cached Tents"])
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy()
+  })
+
+  it("clears the cache when the live list is empty", async () => {
+    seed([camp(1, "Cached Tents", "tent")])
+    mockCamps([])
+    await renderHome()
+
+    expect(localStorage.getItem(CAMPS_CACHE_KEY)).toBeNull()
+    expect(screen.getByTestId("camps-empty")).toBeTruthy()
+  })
+
+  it("the booking page does not read the list cache", () => {
+    // Prices and availability on /booking/:id must be live. Guard against someone wiring the cache in.
+    expect(bookingSource).not.toContain("campsCache")
+    expect(bookingSource).not.toContain("localStorage")
+  })
+})
+
+describe("Home treks teaser and booking steps", () => {
+  it("lists up to 3 treks from config with difficulty, duration and a link to /treks", async () => {
+    mockCamps(MIXED)
+    await renderHome()
+
+    const section = screen.getByRole("region", { name: "Treks" })
+    const items = within(section).getAllByRole("listitem")
+    expect(items).toHaveLength(3)
+    TREKS.slice(0, 3).forEach((trek, i) => {
+      expect(within(items[i]).getByRole("heading", { level: 3, name: trek.name })).toBeTruthy()
+      expect(items[i].textContent).toContain(`${trek.difficulty} · ${formatDuration(trek.durationDays)}`)
+    })
+    expect(within(section).getByRole("link", { name: "See all treks" }).getAttribute("href")).toBe("/treks")
+  })
+
+  it("explains booking in 3 steps and links to the cancellation policy", async () => {
+    mockCamps(MIXED)
+    await renderHome()
+
+    const section = screen.getByRole("region", { name: "How booking works" })
+    expect(within(section).getAllByRole("listitem")).toHaveLength(3)
+    expect(
+      within(section).getByRole("link", { name: /cancellation and refund policy/i }).getAttribute("href"),
+    ).toBe("/refund-policy")
+  })
+})
+
+describe("Home basics: alt text and tap targets", () => {
+  it("gives every property image descriptive alt text", async () => {
+    mockCamps(MIXED)
+    await renderHome()
+
+    const images = within(document.getElementById("camps")!).getAllByRole("img")
+    expect(images).toHaveLength(4)
+    expect(images.map((img) => img.getAttribute("alt"))).toEqual(
+      MIXED.map((c) => `Photo of ${c.name} in Test Location`),
+    )
+  })
+
+  it("renders Book as a single link to the booking page with a 44px minimum size", async () => {
+    mockCamps(MIXED)
+    await renderHome()
+
+    const book = screen.getByRole("link", { name: "Book River Tents" })
+    expect(book.getAttribute("href")).toBe("/booking/1")
+    expect(book.className).toContain("min-h-[44px]")
+    // No nested <button> inside the link: that would be two focus stops for one action.
+    expect(book.querySelector("button")).toBeNull()
+  })
+
+  it("gives the chips a 44px minimum height", async () => {
+    mockCamps(MIXED)
+    await renderHome()
+
+    for (const label of [/^All/, /^Stays/, /^Tents/]) {
+      expect(chip(label).className).toContain("min-h-[44px]")
+    }
+  })
+
+  it("keeps the Sample price label in a colour that passes contrast on the card", () => {
+    // gray-600 (light) and gray-400 (dark); gray-500 on the gray-100 card was only 4.4:1.
+    render(<SamplePriceTag />)
+    const label = screen.getByText("Sample price")
+    expect(label.className).toContain("text-gray-600")
+    expect(label.className).toContain("dark:text-gray-400")
+    expect(label.className).not.toContain("text-gray-500")
   })
 })

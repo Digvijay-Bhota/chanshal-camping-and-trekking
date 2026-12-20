@@ -6,10 +6,11 @@ import { useDocumentTitle } from "../utils/useDocumentTitle"
 import SampleDetailsBadge from "../components/SampleDetailsBadge"
 import TrekCover from "../components/TrekCover"
 
-function TrekCard({ trek }: { trek: Trek }) {
+export function TrekCard({ trek }: { trek: Trek }) {
   return (
     <div className="flex flex-col overflow-hidden rounded-xl bg-gray-100 shadow-lg dark:bg-gray-800">
-      <TrekCover trek={trek} className="h-40" />
+      {/* Without a photo a short strip is enough; a tall empty gradient wastes the card. */}
+      <TrekCover trek={trek} className={trek.image ? "h-40" : "h-24"} />
 
       <div className="flex flex-1 flex-col gap-3 p-5">
         <div className="flex flex-wrap items-center gap-2">
@@ -25,7 +26,7 @@ function TrekCard({ trek }: { trek: Trek }) {
 
         <Link
           to={`/treks/${trek.slug}`}
-          className="mt-auto inline-block rounded-lg bg-green-500 px-4 py-2 text-center text-white transition hover:bg-green-600"
+          className="mt-auto flex min-h-[44px] items-center justify-center rounded-lg bg-green-500 px-4 py-2 text-center text-white transition hover:bg-green-600"
         >
           View details
         </Link>
