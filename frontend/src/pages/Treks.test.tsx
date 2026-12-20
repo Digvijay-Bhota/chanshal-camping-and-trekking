@@ -47,9 +47,16 @@ describe("/treks list", () => {
     expect(screen.getAllByText("Sample details")).toHaveLength(TREKS.length)
   })
 
-  it("uses a gradient placeholder when a trek has no image", () => {
+  it("uses a gradient placeholder only for treks that have no image", () => {
     renderAt("/treks")
-    expect(screen.getAllByTestId("trek-cover-placeholder")).toHaveLength(TREKS.length)
+    expect(screen.getAllByTestId("trek-cover-placeholder")).toHaveLength(TREKS.filter((t) => !t.image).length)
+  })
+
+  it("shows the Churdhar cover photo from a file hosted in public/", () => {
+    renderAt("/treks")
+    const img = screen.getByRole("img", { name: "Churdhar" })
+    expect(img.getAttribute("src")).toBe("/images/treks/churdhar-cover.webp")
+    expect(TREKS.find((t) => t.slug === "churdhar")?.image).toBe("/images/treks/churdhar-cover.webp")
   })
 
   it("sets the document title", () => {
