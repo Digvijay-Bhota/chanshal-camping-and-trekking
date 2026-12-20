@@ -20,6 +20,15 @@ const SKELETON_COUNT = 2
 // The error and its Retry button only appear when the last attempt has failed too.
 const RETRY_DELAYS_MS = [3000, 6000]
 
+// With 3 or more cards the list is a plain 1/2/3-column grid. With fewer, a 3-column grid would leave
+// an empty third column, so the same cards are centred in a wrapping row instead. Each card keeps the
+// exact width of one grid column (gap-6 = 1.5rem), so a card looks the same either way.
+const GRID_CLASS = "grid md:grid-cols-2 lg:grid-cols-3 gap-6"
+const CENTERED_CLASS = "flex flex-wrap justify-center gap-6"
+const CENTERED_CELL_CLASS = "grid w-full md:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)]"
+// In a full grid the wrapper must not exist as a box, so nothing changes for 3 or more cards.
+const GRID_CELL_CLASS = "contents"
+
 export type Camp = {
   id: number
   name: string
@@ -161,6 +170,7 @@ function Home() {
     return () => clearTimeout(timer)
   }, [loading, loaded])
 
+  const centerCards = visibleCamps.length < 3
   const showSkeleton = loading && !loaded
   const showWaking = showSkeleton && (slow || retrying)
   // With a list on screen a failed refresh is a note above it; without one it replaces the page body.
@@ -184,9 +194,11 @@ function Home() {
 
         {/* ⛺ LOADING SKELETON */}
         {showSkeleton && (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className={SKELETON_COUNT < 3 ? CENTERED_CLASS : GRID_CLASS}>
             {Array.from({ length: SKELETON_COUNT }).map((_, i) => (
-              <CampCardSkeleton key={i} />
+              <div key={i} className={SKELETON_COUNT < 3 ? CENTERED_CELL_CLASS : GRID_CELL_CLASS}>
+                <CampCardSkeleton />
+              </div>
             ))}
           </div>
         )}
@@ -242,10 +254,12 @@ function Home() {
             variants={containerVariants}
             initial="hidden"
             animate="show"
-            className="grid md:grid-cols-2 lg:grid-cols-3 gap-6"
+            className={centerCards ? CENTERED_CLASS : GRID_CLASS}
           >
             {visibleCamps.map((camp) => (
-              <CampCard key={camp.id} camp={camp} />
+              <div key={camp.id} className={centerCards ? CENTERED_CELL_CLASS : GRID_CELL_CLASS}>
+                <CampCard camp={camp} />
+              </div>
             ))}
           </motion.div>
         )}
