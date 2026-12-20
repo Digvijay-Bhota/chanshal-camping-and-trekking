@@ -8,6 +8,7 @@ import type { PriceBasis } from "../utils/pricing"
 import Events from "../components/Events"
 import StayTypeFilter from "../components/StayTypeFilter"
 import { parseStayFilter, stayKindOf, type StayFilter } from "../utils/stayType"
+import { clearCampsCache, readCampsCache, writeCampsCache } from "../utils/campsCache"
 const API = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "")
 
 // The API host can be asleep on the first visit. After this long without an answer we say so.
@@ -38,9 +39,13 @@ const containerVariants = {
 }
 
 function Home() {
-  const [camps, setCamps] = useState<Camp[]>([])
-  // `loaded`: we have a list to show. `loading`: a request is in flight. `failed`: the last request failed.
-  const [loaded, setLoaded] = useState(false)
+  // Last good list from a previous visit (at most 24h old), read once before the first paint.
+  // It is shown straight away and replaced as soon as the live response arrives.
+  const [cached] = useState(readCampsCache)
+  const [camps, setCamps] = useState<Camp[]>(cached ?? [])
+  // `loaded`: we have a list to show (cached or live). `loading`: a request is in flight.
+  // `failed`: the last request failed.
+  const [loaded, setLoaded] = useState(cached !== null)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [slow, setSlow] = useState(false)
@@ -100,6 +105,9 @@ function Home() {
         if (!Array.isArray(data)) throw new Error("Unexpected response")
         setCamps(data)
         setLoaded(true)
+        // An empty live list must not leave an older non-empty one behind.
+        if (data.length > 0) writeCampsCache(data)
+        else clearCampsCache()
       } catch (err: any) {
         if (err?.name !== "AbortError") setFailed(true)
       } finally {
@@ -124,7 +132,8 @@ function Home() {
 
   const showSkeleton = loading && !loaded
   const showWaking = showSkeleton && slow
-  const showLoadError = failed && !loading && !loaded
+  // With a list on screen a failed refresh is a note above it; without one it replaces the page body.
+  const showLoadError = failed && !loading
 
   return (
     <div className="bg-white text-black dark:bg-gray-900 dark:text-white">
@@ -153,8 +162,12 @@ function Home() {
 
         {/* ❌ ERROR */}
         {showLoadError && (
-          <div role="alert" className="py-10 text-center" data-testid="camps-error">
-            <p className="text-lg">We couldn't load our camps just now. Please check your connection and try again.</p>
+          <div role="alert" className={`text-center ${loaded ? "pb-6" : "py-10"}`} data-testid="camps-error">
+            <p className="text-lg">
+              {loaded
+                ? "We couldn't refresh the latest details. You are seeing the last saved list."
+                : "We couldn't load our camps just now. Please check your connection and try again."}
+            </p>
             <button
               type="button"
               onClick={() => setAttempt((n) => n + 1)}

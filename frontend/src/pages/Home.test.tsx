@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import bookingSource from "./Booking.tsx?raw"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom"
 import Home from "./Home"
 import StayTypeFilter from "../components/StayTypeFilter"
+import { CAMPS_CACHE_KEY, CAMPS_CACHE_MAX_AGE_MS } from "../utils/campsCache"
 import { parseStayFilter, stayKindOf } from "../utils/stayType"
 
 const camp = (id: number, name: string, propertyType?: string) => ({
@@ -64,10 +66,13 @@ const chip = (label: RegExp) => screen.getByRole("button", { name: label })
 
 beforeEach(() => {
   vi.stubGlobal("scrollTo", vi.fn())
+  localStorage.clear() // the list is cached between visits; start every test cold
 })
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  localStorage.clear()
 })
 
 describe("stay type helpers", () => {
@@ -325,5 +330,105 @@ describe("Home load failure", () => {
       </MemoryRouter>,
     )
     expect(await screen.findByRole("button", { name: "Retry" })).toBeTruthy()
+  })
+})
+
+describe("Home cached list (stale-while-revalidate)", () => {
+  const seed = (camps: unknown[], savedAt = Date.now()) =>
+    localStorage.setItem(CAMPS_CACHE_KEY, JSON.stringify({ savedAt, camps }))
+  const renderPlain = () =>
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    )
+  const cardNames = () => names()
+
+  it("renders cached cards instantly, then replaces them with the live response", async () => {
+    seed([camp(1, "Cached Tents", "tent"), camp(2, "Cached Stay", "homestay")])
+    const { resolve } = deferredFetch()
+    renderPlain()
+
+    // No await: the cards are in the very first render, before the request has answered.
+    expect(cardNames()).toEqual(["Cached Tents", "Cached Stay"])
+    expect(screen.queryAllByTestId("camp-skeleton")).toHaveLength(0)
+    expect(screen.getByText("₹1001")).toBeTruthy()
+
+    await act(async () => {
+      resolve([{ ...camp(1, "Live Tents", "tent"), price: 2500 }, camp(2, "Cached Stay", "homestay")])
+    })
+    expect(cardNames()).toEqual(["Live Tents", "Cached Stay"])
+    expect(screen.getByText("₹2500")).toBeTruthy()
+    expect(screen.queryByText("₹1001")).toBeNull()
+  })
+
+  it("writes the live response to the versioned cache key", async () => {
+    mockCamps(MIXED)
+    await renderHome()
+
+    const stored = JSON.parse(localStorage.getItem(CAMPS_CACHE_KEY)!)
+    expect(CAMPS_CACHE_KEY).toMatch(/:v\d+$/)
+    expect(stored.camps.map((c: { name: string }) => c.name)).toEqual(MIXED.map((c) => c.name))
+    expect(Math.abs(stored.savedAt - Date.now())).toBeLessThan(5000)
+  })
+
+  it("ignores a cache older than 24 hours", () => {
+    seed([camp(1, "Old Tents", "tent")], Date.now() - CAMPS_CACHE_MAX_AGE_MS - 1000)
+    deferredFetch()
+    renderPlain()
+
+    expect(cardNames()).toEqual([])
+    expect(screen.getAllByTestId("camp-skeleton")).toHaveLength(2)
+  })
+
+  it("ignores an entry saved under another version, and corrupt or malformed entries", () => {
+    localStorage.setItem("chanshal:camps:v0", JSON.stringify({ savedAt: Date.now(), camps: [camp(1, "Old Shape")] }))
+    localStorage.setItem(CAMPS_CACHE_KEY, "{not json")
+    deferredFetch()
+    const { unmount } = renderPlain()
+    expect(cardNames()).toEqual([])
+    unmount()
+
+    seed([{ id: "x", name: 5 }])
+    renderPlain()
+    expect(cardNames()).toEqual([])
+  })
+
+  it("keeps working when localStorage throws on every call", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("denied")
+    })
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota")
+    })
+    mockCamps(MIXED)
+    await renderHome()
+
+    expect(names()).toHaveLength(4)
+  })
+
+  it("keeps the cached cards and offers Retry when the refresh fails", async () => {
+    seed([camp(1, "Cached Tents", "tent")])
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")))
+    renderPlain()
+
+    expect((await screen.findByTestId("camps-error")).textContent).toContain("last saved list")
+    expect(cardNames()).toEqual(["Cached Tents"])
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy()
+  })
+
+  it("clears the cache when the live list is empty", async () => {
+    seed([camp(1, "Cached Tents", "tent")])
+    mockCamps([])
+    await renderHome()
+
+    expect(localStorage.getItem(CAMPS_CACHE_KEY)).toBeNull()
+    expect(screen.getByTestId("camps-empty")).toBeTruthy()
+  })
+
+  it("the booking page does not read the list cache", () => {
+    // Prices and availability on /booking/:id must be live. Guard against someone wiring the cache in.
+    expect(bookingSource).not.toContain("campsCache")
+    expect(bookingSource).not.toContain("localStorage")
   })
 })
