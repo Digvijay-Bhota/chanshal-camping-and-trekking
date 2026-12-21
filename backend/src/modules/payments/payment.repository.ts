@@ -53,6 +53,43 @@ function mapRowToPayment(row: PaymentRow): Payment {
   }
 }
 
+// A real Razorpay payment id always starts with "pay_". Anything else in
+// payments.provider_payment_id (NULL, or a placeholder written by an older version) cannot be
+// used at the gateway. Keep in sync with the LIKE guards in the SQL below.
+export function isRealProviderPaymentId(id: unknown): id is string {
+  return typeof id === "string" && id.startsWith("pay_")
+}
+
+// Stores the gateway payment id on a payment that has none, or only a placeholder. The guard is
+// inside the UPDATE, so this is idempotent and can never overwrite a real "pay_" id, even when
+// called concurrently. Returns whether this call stored it, and the id that is stored now.
+export async function storeMissingProviderPaymentId(
+  paymentId: number,
+  providerPaymentId: string,
+): Promise<{ stored: boolean; providerPaymentId: string | null }> {
+  if (!isRealProviderPaymentId(providerPaymentId)) {
+    throw new Error("Refusing to store an invalid provider payment id")
+  }
+  const updated = await pool.query(
+    `
+      UPDATE payments
+      SET provider_payment_id = $2,
+          updated_at = NOW()
+      WHERE id = $1
+        AND (provider_payment_id IS NULL OR provider_payment_id NOT LIKE 'pay\\_%')
+    `,
+    [paymentId, providerPaymentId],
+  )
+  if (updated.rowCount) {
+    return { stored: true, providerPaymentId }
+  }
+  const current = await pool.query<{ provider_payment_id: string | null }>(
+    `SELECT provider_payment_id FROM payments WHERE id = $1`,
+    [paymentId],
+  )
+  return { stored: false, providerPaymentId: current.rows[0]?.provider_payment_id ?? null }
+}
+
 export type CreatePaymentInput = {
   bookingId: number
   userId: number
@@ -282,6 +319,10 @@ export async function capturePaymentAndConfirmBooking(
   providerPaymentId: string,
   providerSignature: string,
 ): Promise<{ payment: Payment; bookingPaymentStatus: string; bookingStatus: string }> {
+  if (!isRealProviderPaymentId(providerPaymentId)) {
+    throw new Error("Refusing to capture a payment without a real provider payment id")
+  }
+
   const client = await pool.connect()
   try {
     await client.query("BEGIN")
@@ -300,7 +341,10 @@ export async function capturePaymentAndConfirmBooking(
       `
         UPDATE payments
         SET status = 'captured',
-            provider_payment_id = $2,
+            provider_payment_id = CASE
+              WHEN provider_payment_id LIKE 'pay\\_%' THEN provider_payment_id
+              ELSE $2
+            END,
             provider_signature = $3,
             updated_at = NOW()
         WHERE id = $1
@@ -486,12 +530,17 @@ export async function prepareRefundTransaction(
       return { status: "already_refunded" }
     }
 
+    // Without a real payment id the refund executor looks it up at the gateway by order id, so
+    // only a payment with neither is hopeless.
+    const canIdentifyPayment =
+      isRealProviderPaymentId(payment.providerPaymentId) || Boolean(payment.providerOrderId)
+
     if (
       (payment.status !== "captured" && payment.status !== "refund_failed") ||
-      !payment.providerPaymentId
+      !canIdentifyPayment
     ) {
       await client.query("ROLLBACK")
-      if (!payment.providerPaymentId) {
+      if (!canIdentifyPayment) {
         return { status: "missing_payment_id" }
       }
       return { status: "not_paid" }
@@ -590,8 +639,12 @@ export async function claimRefundForCancelledBookingPayment(
       return { status: "booking_not_cancelled" }
     }
 
-    // Never refund a different gateway payment id than the one we stored earlier.
-    if (payment.providerPaymentId && payment.providerPaymentId !== providerPaymentId) {
+    // Never refund a different gateway payment id than the real one we stored earlier. A stored
+    // placeholder is not an id, so it is replaced below.
+    if (
+      isRealProviderPaymentId(payment.providerPaymentId) &&
+      payment.providerPaymentId !== providerPaymentId
+    ) {
       await client.query("ROLLBACK")
       return { status: "payment_id_mismatch" }
     }
