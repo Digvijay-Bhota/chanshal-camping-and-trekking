@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, useCallback } from "react"
+import { useLocation, useNavigate } from "react-router-dom"
 import toast from "react-hot-toast"
 import { useAuth } from "../context/AuthContext"
 import { paymentFailureToast, paymentUnconfirmedToast } from "../utils/paymentToast"
+import { handleSessionExpired, isUnauthorized } from "../utils/sessionExpired"
 import { UNPAID_BOOKING_EXPIRY_MINUTES } from "../config/policy"
 import SamplePriceTag from "../components/SamplePriceTag"
 import CancelBookingDialog from "../components/CancelBookingDialog"
@@ -98,7 +100,9 @@ const API = (
 ).replace(/\/$/, "")
 
 function MyBookings() {
-  const { user, isAuthenticated, loading: authLoading } = useAuth()
+  const { user, isAuthenticated, loading: authLoading, refreshUser } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
 
   const [bookings, setBookings] = useState<Booking[]>([])
   const [loading, setLoading] = useState(true)
@@ -110,12 +114,22 @@ function MyBookings() {
   const cancelTriggerRef = useRef<HTMLButtonElement | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
+  const sessionExpired = useCallback(
+    () => handleSessionExpired({ refreshUser, navigate, returnTo: location.pathname }),
+    [refreshUser, navigate, location.pathname],
+  )
+
   const fetchBookings = useCallback(async (signal?: AbortSignal) => {
     try {
       const res = await fetch(`${API}/api/bookings`, {
         credentials: "include",
         signal,
       })
+
+      if (isUnauthorized(res)) {
+        await sessionExpired()
+        return
+      }
 
       if (!res.ok) {
         throw new Error("Failed to load bookings")
@@ -133,7 +147,7 @@ function MyBookings() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [sessionExpired])
 
   // ✅ LOAD BOOKINGS
   useEffect(() => {
@@ -154,6 +168,11 @@ function MyBookings() {
         method: "DELETE",
         credentials: "include",
       })
+
+      if (isUnauthorized(res)) {
+        await sessionExpired()
+        return
+      }
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}))
@@ -207,6 +226,12 @@ function MyBookings() {
         body: JSON.stringify({ bookingId: booking.id }),
       })
 
+      if (isUnauthorized(orderRes)) {
+        await sessionExpired()
+        setPayingId(null)
+        return
+      }
+
       if (!orderRes.ok) {
         throw new Error("Payment initialization failed")
       }
@@ -256,6 +281,10 @@ function MyBookings() {
             if (verifyRes.ok) {
               toast.success("Payment verified & booking confirmed! 🎉")
               await fetchBookings()
+            } else if (isUnauthorized(verifyRes)) {
+              // Money may already be taken, so keep the "do not pay again" warning as well.
+              paymentUnconfirmedToast(booking.id)
+              await sessionExpired()
             } else {
               paymentUnconfirmedToast(booking.id)
             }

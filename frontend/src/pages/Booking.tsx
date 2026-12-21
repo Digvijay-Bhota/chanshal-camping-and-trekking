@@ -5,6 +5,7 @@ import { motion } from "framer-motion"
 import { useAuth } from "../context/AuthContext"
 import { MAX_STAY_NIGHTS, addDaysToDateString, todayInIndia } from "../utils/date"
 import { paymentFailureToast, paymentUnconfirmedToast } from "../utils/paymentToast"
+import { handleSessionExpired, isUnauthorized } from "../utils/sessionExpired"
 import SamplePriceTag from "../components/SamplePriceTag"
 import { POLICY_SUMMARY } from "../config/policy"
 import { calculateStayTotal, priceBasisLabel, type PriceBasis } from "../utils/pricing"
@@ -88,7 +89,7 @@ function loadRazorpayScript(): Promise<boolean> {
 function Booking() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { user, isAuthenticated } = useAuth()
+  const { user, isAuthenticated, refreshUser } = useAuth()
 
   const [camp, setCamp] = useState<Camp | null>(null)
   const [loading, setLoading] = useState(true)
@@ -247,6 +248,12 @@ function Booking() {
         }),
       })
 
+      if (isUnauthorized(res)) {
+        await handleSessionExpired({ refreshUser, navigate, returnTo: `/booking/${id}` })
+        setSubmitting(false)
+        return
+      }
+
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}))
         if (res.status === 409 && errorData.message === "Not enough capacity available for the selected dates") {
@@ -272,6 +279,13 @@ function Booking() {
         credentials: "include",
         body: JSON.stringify({ bookingId: newBookingId }),
       })
+
+      if (isUnauthorized(orderRes)) {
+        // The booking is saved, so bring the guest back to My Bookings after they sign in.
+        await handleSessionExpired({ refreshUser, navigate, returnTo: "/my-bookings" })
+        setSubmitting(false)
+        return
+      }
 
       if (!orderRes.ok) {
         paymentFailureToast("Booking created, but payment initialization failed.")
@@ -326,6 +340,10 @@ function Booking() {
             if (verifyRes.ok) {
               toast.success("Payment successful & booking confirmed! 🎉")
               navigate(`/booking/success/${newBookingId}`)
+            } else if (isUnauthorized(verifyRes)) {
+              // Money may already be taken, so keep the "do not pay again" warning as well.
+              paymentUnconfirmedToast(newBookingId)
+              await handleSessionExpired({ refreshUser, navigate, returnTo: "/my-bookings" })
             } else {
               paymentUnconfirmedToast(newBookingId)
               navigate("/my-bookings")
