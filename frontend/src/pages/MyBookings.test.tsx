@@ -1,7 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
+import toast from "react-hot-toast"
 import MyBookings from "./MyBookings"
+import { SESSION_EXPIRED_MESSAGE } from "../utils/sessionExpired"
 import { AuthContext, type AuthContextType } from "../context/AuthContext"
+
+vi.mock("react-hot-toast", () => {
+  const toast = Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), custom: vi.fn(), dismiss: vi.fn() })
+  return { default: toast }
+})
 
 const auth: AuthContextType = {
   user: { id: 1, name: "Test Guest", email: "g@example.com", phone: "9999999999", role: "user" },
@@ -54,10 +62,20 @@ function mockApi(bookings: BookingFixture[], onDelete: () => Promise<unknown> = 
   return { deleteCalls: () => calls.filter(c => c.method === "DELETE") }
 }
 
+function LoginProbe() {
+  const location = useLocation()
+  return <p>Login page, back to {(location.state as { from?: { pathname?: string } } | null)?.from?.pathname}</p>
+}
+
 async function renderPage() {
   render(
     <AuthContext.Provider value={auth}>
-      <MyBookings />
+      <MemoryRouter initialEntries={["/my-bookings"]}>
+        <Routes>
+          <Route path="/my-bookings" element={<MyBookings />} />
+          <Route path="/login" element={<LoginProbe />} />
+        </Routes>
+      </MemoryRouter>
     </AuthContext.Provider>,
   )
   await screen.findByRole("heading", { name: /My Bookings/ })
@@ -209,5 +227,39 @@ describe("My Bookings unpaid expiry line", () => {
     await renderPage()
 
     expect(screen.queryByText(EXPIRY_LINE)).toBeNull()
+  })
+})
+
+describe("My Bookings session expiry", () => {
+  const cancelWith = async (status: number) => {
+    mockApi([paidRefundable], async () => ({ ok: false, status, json: async () => ({ message: "Unauthorized" }) }))
+    const refreshUser = vi.fn(async () => {})
+    auth.refreshUser = refreshUser
+    await renderPage()
+    fireEvent.click(screen.getByRole("button", { name: "Cancel Booking" }))
+    fireEvent.click(screen.getByRole("button", { name: "Yes, cancel booking" }))
+    return refreshUser
+  }
+
+  afterEach(() => {
+    auth.refreshUser = async () => {}
+    vi.clearAllMocks()
+  })
+
+  it("a 401 on cancel shows the session message, refreshes auth and goes to /login", async () => {
+    const refreshUser = await cancelWith(401)
+
+    await screen.findByText("Login page, back to /my-bookings")
+    expect(toast.error).toHaveBeenCalledWith(SESSION_EXPIRED_MESSAGE, expect.objectContaining({ duration: 8000 }))
+    expect(refreshUser).toHaveBeenCalledTimes(1)
+  })
+
+  it("a 503 on cancel keeps today's behaviour: no session message, no redirect", async () => {
+    const refreshUser = await cancelWith(503)
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Unauthorized"))
+    expect(toast.error).not.toHaveBeenCalledWith(SESSION_EXPIRED_MESSAGE, expect.anything())
+    expect(refreshUser).not.toHaveBeenCalled()
+    expect(screen.queryByText(/Login page/)).toBeNull()
   })
 })
