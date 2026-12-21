@@ -89,25 +89,19 @@ function isRefundInProgressOrDone(paymentStatus: string): boolean {
 // Webhook response for a payment that arrived for a cancelled booking.
 // 2xx = handled (Razorpay stops retrying); 500 = retryable, Razorpay will redeliver.
 function respondToCancelledBookingRefund(
-  res: Response,
+  respond: (status: number, message: string) => Response,
   outcome: CancelledBookingRefundOutcome,
 ): Response {
   if (outcome.status === "refunded") {
-    return res.status(200).json({
-      message: "Booking was cancelled; payment refunded automatically",
-    })
+    return respond(200, "Booking was cancelled; payment refunded automatically")
   }
   if (outcome.status === "already_handled") {
-    return res.status(200).json({ message: "Payment already refunded or refund in progress" })
+    return respond(200, "Payment already refunded or refund in progress")
   }
   if (outcome.status === "refund_failed") {
-    return res.status(500).json({
-      message: "Automatic refund failed; it will be retried",
-    })
+    return respond(500, "Automatic refund failed; it will be retried")
   }
-  return res.status(500).json({
-    message: `Cannot refund payment for cancelled booking (${outcome.reason})`,
-  })
+  return respond(500, `Cannot refund payment for cancelled booking (${outcome.reason})`)
 }
 
 // ⚡ RAZORPAY WEBHOOK ROUTE (RAW BODY PARSER FOR SIGNATURE VERIFICATION)
@@ -115,20 +109,34 @@ app.post(
   "/api/payments/webhook",
   express.raw({ type: "application/json" }),
   async (req: Request, res: Response) => {
+    // One log line per response. Fields are only the event name, status, our own fixed outcome
+    // text and the order id: never the body, headers, signature, secret or customer details.
+    let eventName = "unknown"
+    let loggedOrderId: string | undefined
+    const respond = (status: number, message: string): Response => {
+      logInfo("Razorpay webhook handled", {
+        event: eventName,
+        httpStatus: status,
+        outcome: message,
+        ...(loggedOrderId ? { razorpayOrderId: loggedOrderId } : {}),
+      })
+      return res.status(status).json({ message })
+    }
+
     const signature = req.headers["x-razorpay-signature"]
     if (!signature || typeof signature !== "string" || signature.trim() === "") {
-      return res.status(400).json({ message: "Missing webhook signature" })
+      return respond(400, "Missing webhook signature")
     }
 
     const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET
     if (!webhookSecret || !webhookSecret.trim()) {
       console.error("RAZORPAY_WEBHOOK_SECRET is not configured")
-      return res.status(500).json({ message: "Webhook configuration error" })
+      return respond(500, "Webhook configuration error")
     }
 
     const rawBody = req.body
     if (!Buffer.isBuffer(rawBody)) {
-      return res.status(400).json({ message: "Invalid raw request body" })
+      return respond(400, "Invalid raw request body")
     }
 
     // 1. Signature Verification using HMAC-SHA256 & timing-safe comparison
@@ -145,7 +153,7 @@ app.post(
       crypto.timingSafeEqual(sigBuffer, expBuffer)
 
     if (!isValid) {
-      return res.status(400).json({ message: "Invalid webhook signature" })
+      return respond(400, "Invalid webhook signature")
     }
 
     // 2. Parse JSON Payload
@@ -153,47 +161,49 @@ app.post(
     try {
       eventData = JSON.parse(rawBody.toString("utf-8"))
     } catch {
-      return res.status(400).json({ message: "Malformed JSON payload" })
+      return respond(400, "Malformed JSON payload")
     }
 
     const { event, payload } = eventData
+    if (typeof event === "string") eventName = event
     if (!event || !payload) {
-      return res.status(400).json({ message: "Invalid event payload structure" })
+      return respond(400, "Invalid event payload structure")
     }
 
     try {
       if (event === "payment.captured") {
         const paymentEntity = payload.payment?.entity
         if (!paymentEntity) {
-          return res.status(400).json({ message: "Missing payment entity in payload" })
+          return respond(400, "Missing payment entity in payload")
         }
 
         const razorpayPaymentId = String(paymentEntity.id || "")
         const razorpayOrderId = String(paymentEntity.order_id || "")
+        loggedOrderId = razorpayOrderId || undefined
         const amount = Number(paymentEntity.amount)
         const currency = String(paymentEntity.currency || "")
 
         if (!razorpayOrderId) {
-          return res.status(400).json({ message: "Missing order_id in payment entity" })
+          return respond(400, "Missing order_id in payment entity")
         }
 
         const paymentRecord = await findPaymentByOrderId(razorpayOrderId)
         if (!paymentRecord) {
-          return res.status(404).json({ message: "Payment order not found" })
+          return respond(404, "Payment order not found")
         }
 
         // Idempotency check
         if (paymentRecord.status === "captured") {
-          return res.status(200).json({ message: "Payment already captured" })
+          return respond(200, "Payment already captured")
         }
         if (isRefundInProgressOrDone(paymentRecord.status)) {
-          return res.status(200).json({ message: "Payment already refunded or refund in progress" })
+          return respond(200, "Payment already refunded or refund in progress")
         }
 
         // Verify amount & currency match stored order
         const expectedAmountInPaise = Math.round(paymentRecord.amount * 100)
         if (amount !== expectedAmountInPaise || currency !== paymentRecord.currency) {
-          return res.status(400).json({ message: "Payment amount or currency mismatch" })
+          return respond(400, "Payment amount or currency mismatch")
         }
 
         try {
@@ -210,10 +220,10 @@ app.post(
           // The booking was cancelled before this payment arrived. Never revive it:
           // refund the captured payment instead.
           if (!razorpayPaymentId || paymentEntity.status !== "captured") {
-            return res.status(200).json({ message: "Payment for cancelled booking is not captured; ignored" })
+            return respond(200, "Payment for cancelled booking is not captured; ignored")
           }
           return respondToCancelledBookingRefund(
-            res,
+            respond,
             await refundPaymentForCancelledBooking(
               paymentRecord,
               razorpayPaymentId,
@@ -223,67 +233,69 @@ app.post(
           )
         }
 
-        return res.status(200).json({ message: "Payment captured successfully" })
+        return respond(200, "Payment captured successfully")
       }
 
       if (event === "payment.failed") {
         const paymentEntity = payload.payment?.entity
         if (!paymentEntity) {
-          return res.status(400).json({ message: "Missing payment entity in payload" })
+          return respond(400, "Missing payment entity in payload")
         }
 
         const razorpayOrderId = String(paymentEntity.order_id || "")
+        loggedOrderId = razorpayOrderId || undefined
         const errorMessage =
           String(paymentEntity.error_description || paymentEntity.error_reason || "Payment failed")
 
         if (!razorpayOrderId) {
-          return res.status(400).json({ message: "Missing order_id in payment entity" })
+          return respond(400, "Missing order_id in payment entity")
         }
 
         const paymentRecord = await findPaymentByOrderId(razorpayOrderId)
         if (!paymentRecord) {
-          return res.status(404).json({ message: "Payment order not found" })
+          return respond(404, "Payment order not found")
         }
 
         // The settled-state guard is inside the UPDATE (atomic); null means nothing changed.
         const failedPayment = await markPaymentFailed(paymentRecord.id, errorMessage)
         if (!failedPayment) {
-          return res.status(200).json({ message: "Payment already settled; failure ignored" })
+          return respond(200, "Payment already settled; failure ignored")
         }
-        return res.status(200).json({ message: "Payment failure recorded" })
+        return respond(200, "Payment failure recorded")
       }
 
       if (event === "order.paid") {
         const orderEntity = payload.order?.entity
         if (!orderEntity) {
-          return res.status(400).json({ message: "Missing order entity in payload" })
+          return respond(400, "Missing order entity in payload")
         }
 
         const razorpayOrderId = String(orderEntity.id || "")
+        loggedOrderId = razorpayOrderId || undefined
         const amount = Number(orderEntity.amount)
         const currency = String(orderEntity.currency || "")
 
         if (!razorpayOrderId) {
-          return res.status(400).json({ message: "Missing order_id in payload" })
+          return respond(400, "Missing order_id in payload")
         }
 
         const paymentRecord = await findPaymentByOrderId(razorpayOrderId)
         if (!paymentRecord) {
-          return res.status(404).json({ message: "Payment order not found" })
+          return respond(404, "Payment order not found")
         }
 
         // Idempotency check
         if (paymentRecord.status === "captured") {
-          return res.status(200).json({ message: "Order already paid and captured" })
+          return respond(200, "Order already paid and captured")
         }
         if (isRefundInProgressOrDone(paymentRecord.status)) {
-          return res.status(200).json({ message: "Payment already refunded or refund in progress" })
+          return respond(200, "Payment already refunded or refund in progress")
         }
 
         // Verify amount & currency
         const expectedAmountInPaise = Math.round(paymentRecord.amount * 100)
         if (amount !== expectedAmountInPaise || currency !== paymentRecord.currency) {
-          return res.status(400).json({ message: "Payment amount or currency mismatch" })
+          return respond(400, "Payment amount or currency mismatch")
         }
 
         try {
@@ -304,7 +316,7 @@ app.post(
             (Number(orderPaymentEntity.amount) !== expectedAmountInPaise ||
               String(orderPaymentEntity.currency || "") !== paymentRecord.currency)
           ) {
-            return res.status(400).json({ message: "Payment amount or currency mismatch" })
+            return respond(400, "Payment amount or currency mismatch")
           }
           const orderPaymentId = String(orderPaymentEntity?.id || paymentRecord.providerPaymentId || "")
           if (!orderPaymentId || (orderPaymentEntity && orderPaymentEntity.status !== "captured")) {
@@ -315,10 +327,10 @@ app.post(
               bookingId: paymentRecord.bookingId,
               paymentId: paymentRecord.id,
             })
-            return res.status(200).json({ message: "Order paid for cancelled booking; refund deferred to payment.captured" })
+            return respond(200, "Order paid for cancelled booking; refund deferred to payment.captured")
           }
           return respondToCancelledBookingRefund(
-            res,
+            respond,
             await refundPaymentForCancelledBooking(
               paymentRecord,
               orderPaymentId,
@@ -328,18 +340,18 @@ app.post(
           )
         }
 
-        return res.status(200).json({ message: "Order paid successfully" })
+        return respond(200, "Order paid successfully")
       }
 
       // Return 200 for unknown / unhandled valid events
-      return res.status(200).json({ message: "Webhook event received and ignored" })
+      return respond(200, "Webhook event received and ignored")
     } catch (error) {
       logError("Failed to process Razorpay webhook", {
         route: "/api/payments/webhook",
         method: "POST",
         error,
       })
-      return res.status(500).json({ message: "Webhook processing failed" })
+      return respond(500, "Webhook processing failed")
     }
   },
 )
