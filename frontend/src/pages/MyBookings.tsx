@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from "react"
 import toast from "react-hot-toast"
 import { useAuth } from "../context/AuthContext"
+import { paymentFailureToast } from "../utils/paymentToast"
+import { UNPAID_BOOKING_EXPIRY_MINUTES } from "../config/policy"
 import SamplePriceTag from "../components/SamplePriceTag"
 import CancelBookingDialog from "../components/CancelBookingDialog"
 import { WHATSAPP_NUMBER } from "../config/events"
@@ -206,8 +208,7 @@ function MyBookings() {
       })
 
       if (!orderRes.ok) {
-        const orderError = await orderRes.json().catch(() => ({}))
-        throw new Error(orderError.message || "Payment initialization failed")
+        throw new Error("Payment initialization failed")
       }
 
       const orderData = await orderRes.json()
@@ -215,7 +216,7 @@ function MyBookings() {
       // 2. Load Script
       const scriptLoaded = await loadRazorpayScript()
       if (!scriptLoaded || !window.Razorpay) {
-        throw new Error("Failed to load Razorpay payment SDK")
+        throw new Error("Razorpay SDK failed to load")
       }
 
       // 3. Open Modal
@@ -277,8 +278,12 @@ function MyBookings() {
       const rzp = new window.Razorpay(options)
       rzp.open()
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Payment initialization failed"
-      toast.error(message)
+      // Only our own fixed messages are shown, never raw server text.
+      const message =
+        err instanceof Error && err.message === "Razorpay SDK failed to load"
+          ? "Razorpay SDK failed to load. Please try again."
+          : "Payment initialization failed."
+      paymentFailureToast(message)
       setPayingId(null)
     }
   }
@@ -463,6 +468,12 @@ function MyBookings() {
                   >
                     {payingId === b.id ? "Opening Checkout..." : "Pay Now 💳"}
                   </button>
+                )}
+
+                {b.status === "pending" && b.paymentStatus === "unpaid" && (
+                  <p className="text-xs text-gray-600 dark:text-gray-300 text-center">
+                    Pay within {UNPAID_BOOKING_EXPIRY_MINUTES} minutes or this booking is released.
+                  </p>
                 )}
 
                 {isCancelled ? (

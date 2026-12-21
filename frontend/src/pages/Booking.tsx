@@ -4,6 +4,7 @@ import toast from "react-hot-toast"
 import { motion } from "framer-motion"
 import { useAuth } from "../context/AuthContext"
 import { MAX_STAY_NIGHTS, addDaysToDateString, todayInIndia } from "../utils/date"
+import { paymentFailureToast } from "../utils/paymentToast"
 import SamplePriceTag from "../components/SamplePriceTag"
 import { POLICY_SUMMARY } from "../config/policy"
 import { calculateStayTotal, priceBasisLabel, type PriceBasis } from "../utils/pricing"
@@ -273,8 +274,7 @@ function Booking() {
       })
 
       if (!orderRes.ok) {
-        const orderError = await orderRes.json().catch(() => ({}))
-        toast.error(orderError.message || "Booking created, but payment initialization failed.")
+        paymentFailureToast("Booking created, but payment initialization failed.")
         navigate("/my-bookings")
         return
       }
@@ -284,7 +284,7 @@ function Booking() {
       // 3. Load Razorpay Script
       const scriptLoaded = await loadRazorpayScript()
       if (!scriptLoaded || !window.Razorpay) {
-        toast.error("Razorpay SDK failed to load. Please complete payment in My Bookings.")
+        paymentFailureToast("Razorpay SDK failed to load. Please complete payment in My Bookings.")
         navigate("/my-bookings")
         return
       }
