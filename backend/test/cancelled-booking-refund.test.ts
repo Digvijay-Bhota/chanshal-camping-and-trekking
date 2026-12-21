@@ -25,6 +25,7 @@ import type { AddressInfo } from "net"
 import type { Server } from "http"
 import Razorpay from "razorpay"
 import { pool } from "../src/db"
+import * as logger from "../src/logger"
 import { signAuthToken } from "../src/modules/auth/auth.util"
 
 const rzp = (Razorpay as any).mockApi as {
@@ -501,5 +502,80 @@ describe("payment.failed webhook", () => {
     const s = await setup("pending", "created")
     const res = await webhook(failedEvent({ ...s, orderId: `order_unknown_${runTag}` }))
     expect(res.status).toBe(404)
+  })
+})
+
+describe("webhook delivery logging", () => {
+  let infoSpy: jest.SpyInstance
+
+  beforeEach(() => {
+    infoSpy = jest.spyOn(logger, "logInfo").mockImplementation(() => undefined)
+  })
+  afterEach(() => {
+    infoSpy.mockRestore()
+  })
+
+  const handledLines = () =>
+    infoSpy.mock.calls
+      .filter(([message]) => message === "Razorpay webhook handled")
+      .map(([, context]) => context as Record<string, unknown>)
+
+  it("logs one line with event, httpStatus, outcome and order id for a delivery", async () => {
+    const s = await setup("pending")
+    const res = await webhook(capturedEvent(s))
+    expect(res.status).toBe(200)
+    const { message } = (await res.json()) as { message: string }
+
+    expect(handledLines()).toEqual([
+      { event: "payment.captured", httpStatus: 200, outcome: message, razorpayOrderId: s.orderId },
+    ])
+  })
+
+  it("logs the event name and 200 for an ignored event", async () => {
+    const res = await webhook({ event: "refund.processed", payload: { refund: {} } })
+    expect(res.status).toBe(200)
+    expect(handledLines()).toEqual([
+      { event: "refund.processed", httpStatus: 200, outcome: "Webhook event received and ignored" },
+    ])
+  })
+
+  it("logs the rejection status and reason for a bad signature", async () => {
+    const s = await setup("pending")
+    const res = await webhook(capturedEvent(s), { signature: "0".repeat(64) })
+    expect(res.status).toBe(400)
+    expect(handledLines()).toEqual([
+      { event: "unknown", httpStatus: 400, outcome: "Invalid webhook signature" },
+    ])
+    expect((await state(s)).booking.payment_status).toBe("unpaid") // still rejected, nothing changed
+  })
+
+  it("logs the rejection for a missing signature", async () => {
+    const res = await webhook({ event: "payment.captured", payload: {} }, { signature: null })
+    expect(res.status).toBe(400)
+    expect(handledLines()).toEqual([
+      { event: "unknown", httpStatus: 400, outcome: "Missing webhook signature" },
+    ])
+  })
+
+  it("never logs the signature, the secret or the request body", async () => {
+    const s = await setup("pending")
+    const body = capturedEvent(s)
+    const raw = JSON.stringify(body)
+    const goodSignature = sign(raw)
+    const badSignature = "f".repeat(64)
+
+    expect((await webhook(body)).status).toBe(200)
+    expect((await webhook(body, { signature: badSignature })).status).toBe(400)
+
+    const everything = JSON.stringify(infoSpy.mock.calls)
+    expect(handledLines()).toHaveLength(2)
+    expect(everything).not.toContain(goodSignature)
+    expect(everything).not.toContain(badSignature)
+    expect(everything).not.toContain(process.env.RAZORPAY_WEBHOOK_SECRET!)
+    expect(everything).not.toContain(raw)
+    expect(everything).not.toContain(s.razorpayPaymentId)
+    for (const line of handledLines()) {
+      expect(Object.keys(line).every((k) => ["event", "httpStatus", "outcome", "razorpayOrderId"].includes(k))).toBe(true)
+    }
   })
 })
