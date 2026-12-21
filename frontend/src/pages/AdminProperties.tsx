@@ -3,6 +3,7 @@ import toast from "react-hot-toast"
 import { Plus, Edit3, Power, MapPin, RefreshCw, X, ShieldCheck, PowerOff } from "lucide-react"
 import AdminPriceOptions from "../components/AdminPriceOptions"
 import PropertyExtraFields from "../components/PropertyExtraFields"
+import CapacityField, { CAPACITY_DEFAULT, validateCapacity } from "../components/CapacityField"
 import { emptyToNull, validatePropertyExtras, type PropertyExtrasErrors } from "../utils/contactPhone"
 import { PRICE_BASIS_OPTIONS, priceBasisLabel, type PriceBasis } from "../utils/pricing"
 
@@ -17,6 +18,8 @@ export interface Property {
   rating: number
   imageUrl: string | null
   isActive: boolean
+  /** Beds per night the property can hold (a 4-person tent counts as 4). */
+  capacity?: number
   /** Free text shown on the booking page; null when not set. */
   timings?: string | null
   /** Digits with an optional leading +; null when not set. */
@@ -50,6 +53,7 @@ function AdminProperties() {
     imageUrl: "",
     timings: "",
     contactPhone: "",
+    capacity: String(CAPACITY_DEFAULT),
   })
 
   // Edit form state
@@ -64,6 +68,7 @@ function AdminProperties() {
     imageUrl: "",
     timings: "",
     contactPhone: "",
+    capacity: String(CAPACITY_DEFAULT),
   })
 
   const fetchProperties = useCallback(async () => {
@@ -116,6 +121,11 @@ function AdminProperties() {
       return
     }
 
+    if (validateCapacity(addForm.capacity)) {
+      toast.error("Capacity must be a whole number from 1 to 1000")
+      return
+    }
+
     const addExtras = validatePropertyExtras(addForm.timings, addForm.contactPhone)
     setExtrasErrors(addExtras)
     if (Object.keys(addExtras).length > 0) return
@@ -135,6 +145,7 @@ function AdminProperties() {
           priceBasis: addForm.priceBasis,
           rating: Number(addForm.rating),
           imageUrl: addForm.imageUrl.trim() || null,
+          capacity: Number(addForm.capacity.trim()),
           timings: emptyToNull(addForm.timings),
           contactPhone: emptyToNull(addForm.contactPhone),
         }),
@@ -156,6 +167,7 @@ function AdminProperties() {
           imageUrl: "",
           timings: "",
           contactPhone: "",
+          capacity: String(CAPACITY_DEFAULT),
         })
         await fetchProperties()
       } else if (res.status === 401 || res.status === 403) {
@@ -184,6 +196,7 @@ function AdminProperties() {
       imageUrl: property.imageUrl || "",
       timings: property.timings || "",
       contactPhone: property.contactPhone || "",
+      capacity: String(property.capacity ?? CAPACITY_DEFAULT),
     })
     setExtrasErrors({})
   }
@@ -208,6 +221,11 @@ function AdminProperties() {
       return
     }
 
+    if (validateCapacity(editForm.capacity)) {
+      toast.error("Capacity must be a whole number from 1 to 1000")
+      return
+    }
+
     const editExtras = validatePropertyExtras(editForm.timings, editForm.contactPhone)
     setExtrasErrors(editExtras)
     if (Object.keys(editExtras).length > 0) return
@@ -227,6 +245,7 @@ function AdminProperties() {
           priceBasis: editForm.priceBasis,
           rating: Number(editForm.rating),
           imageUrl: editForm.imageUrl.trim() || null,
+          capacity: Number(editForm.capacity.trim()),
           timings: emptyToNull(editForm.timings),
           contactPhone: emptyToNull(editForm.contactPhone),
         }),
@@ -399,6 +418,10 @@ function AdminProperties() {
                       <div className="pt-2 text-lg font-extrabold text-green-600 dark:text-green-400">
                         ₹{p.pricePerNight} <span className="text-xs font-normal text-gray-500 dark:text-gray-400">{priceBasisLabel(p.priceBasis)}</span>
                       </div>
+
+                      {typeof p.capacity === "number" && (
+                        <p className="text-sm text-gray-600 dark:text-gray-300">Capacity: {p.capacity}</p>
+                      )}
                     </div>
                   </div>
 
@@ -544,6 +567,12 @@ function AdminProperties() {
                     />
                   </div>
                 </div>
+
+                <CapacityField
+                  idPrefix="add"
+                  value={addForm.capacity}
+                  onChange={capacity => setAddForm({ ...addForm, capacity })}
+                />
 
                 <div>
                   <label htmlFor="add-image-url" className="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1">
@@ -708,6 +737,12 @@ function AdminProperties() {
                     />
                   </div>
                 </div>
+
+                <CapacityField
+                  idPrefix="edit"
+                  value={editForm.capacity}
+                  onChange={capacity => setEditForm({ ...editForm, capacity })}
+                />
 
                 <div>
                   <label htmlFor="edit-image-url" className="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1">
