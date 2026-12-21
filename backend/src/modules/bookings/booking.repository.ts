@@ -1,7 +1,13 @@
 import { pool } from "../../db"
 import { nightsBetween } from "./stay-dates"
 import { getPeakNightlyGuests } from "../availability/occupancy"
-import { calculateStayTotal, isPriceBasis } from "../properties/pricing"
+import {
+  calculateStayTotal,
+  isPriceBasis,
+  isPriceOptionBasis,
+  isUnitLabel,
+  quoteOptionStay,
+} from "../properties/pricing"
 
 export type Booking = {
   id: number
@@ -15,6 +21,12 @@ export type Booking = {
   paymentStatus: string
   /** Phone entered at booking time; null for bookings made before migration 008. */
   contactPhone: string | null
+  /** Price option booked; null for properties without options and for older bookings. */
+  priceOptionId: number | null
+  /** Tents or rooms booked (per_unit options only). */
+  quantity: number | null
+  /** Capacity held per night; null means "guests" (see occupancy.ts). */
+  capacityUnits: number | null
   createdAt?: Date
   updatedAt?: Date
 }
@@ -40,6 +52,9 @@ export type BookingRow = {
   status: string
   payment_status: string
   contact_phone?: string | null
+  price_option_id?: number | string | null
+  quantity?: number | string | null
+  capacity_units?: number | string | null
   created_at?: Date | string | null
   updated_at?: Date | string | null
 }
@@ -57,6 +72,10 @@ function formatDate(val: string | Date): string {
   return String(val)
 }
 
+function nullableNumber(value: number | string | null | undefined): number | null {
+  return value === null || value === undefined ? null : Number(value)
+}
+
 function mapRowToBooking(row: BookingRow): Booking {
   return {
     id: Number(row.id),
@@ -69,6 +88,9 @@ function mapRowToBooking(row: BookingRow): Booking {
     status: row.status,
     paymentStatus: row.payment_status || "unpaid",
     contactPhone: row.contact_phone ?? null,
+    priceOptionId: nullableNumber(row.price_option_id),
+    quantity: nullableNumber(row.quantity),
+    capacityUnits: nullableNumber(row.capacity_units),
     createdAt: row.created_at ? new Date(row.created_at) : undefined,
     updatedAt: row.updated_at ? new Date(row.updated_at) : undefined,
   }
@@ -150,6 +172,9 @@ export async function createBooking(
         status,
         payment_status,
         contact_phone,
+        price_option_id,
+        quantity,
+        capacity_units,
         created_at,
         updated_at
     `,
@@ -172,6 +197,9 @@ export async function findAllBookings(): Promise<Booking[]> {
       status,
       payment_status,
       contact_phone,
+      price_option_id,
+      quantity,
+      capacity_units,
       created_at,
       updated_at
     FROM bookings
@@ -197,6 +225,9 @@ export async function findBookingById(
         status,
         payment_status,
         contact_phone,
+        price_option_id,
+        quantity,
+        capacity_units,
         created_at,
         updated_at
       FROM bookings
@@ -224,32 +255,43 @@ export async function deleteBooking(id: number): Promise<boolean> {
   return (result.rowCount ?? 0) > 0
 }
 
+/** A user's booking, with the label of the price option it was made with (null when none). */
+export type UserBooking = Booking & { priceOptionLabel: string | null }
+
 export async function findBookingsByUserId(
   userId: number,
-): Promise<Booking[]> {
-  const result = await pool.query<BookingRow>(
+): Promise<UserBooking[]> {
+  const result = await pool.query<BookingRow & { price_option_label: string | null }>(
     `
       SELECT
-        id,
-        user_id,
-        property_id,
-        check_in,
-        check_out,
-        guests,
-        total_amount,
-        status,
-        payment_status,
-        contact_phone,
-        created_at,
-        updated_at
-      FROM bookings
-      WHERE user_id = $1
-      ORDER BY id ASC
+        b.id,
+        b.user_id,
+        b.property_id,
+        b.check_in,
+        b.check_out,
+        b.guests,
+        b.total_amount,
+        b.status,
+        b.payment_status,
+        b.contact_phone,
+        b.price_option_id,
+        b.quantity,
+        b.capacity_units,
+        b.created_at,
+        b.updated_at,
+        o.label AS price_option_label
+      FROM bookings b
+      LEFT JOIN property_price_options o ON o.id = b.price_option_id
+      WHERE b.user_id = $1
+      ORDER BY b.id ASC
     `,
     [userId],
   )
 
-  return result.rows.map(mapRowToBooking)
+  return result.rows.map((row) => ({
+    ...mapRowToBooking(row),
+    priceOptionLabel: row.price_option_label ?? null,
+  }))
 }
 
 export async function cancelBookingForUser(
@@ -320,6 +362,9 @@ export async function findOverlappingBooking(
         status,
         payment_status,
         contact_phone,
+        price_option_id,
+        quantity,
+        capacity_units,
         created_at,
         updated_at
       FROM bookings
@@ -346,10 +391,17 @@ export type CreateBookingTransactionInput = {
   checkIn: string
   checkOut: string
   guests: number
+  /** Required when the property has an active price option; refused for an option that is not one of them. */
+  priceOptionId?: number | null
+  /** Tents or rooms, for a per_unit option. */
+  quantity?: number | null
 }
 
 export type CreateBookingTransactionResult =
   | { status: "success"; booking: Booking }
+  | { status: "price_option_required" }
+  | { status: "price_option_unavailable" }
+  | { status: "price_option_rejected"; error: string }
   | { status: "user_not_found" }
   | { status: "camp_not_found" }
   | { status: "overlap" }
@@ -437,7 +489,70 @@ export async function createBookingTransaction(
     const priceBasis = isPriceBasis(propRes.rows[0].price_basis)
       ? propRes.rows[0].price_basis
       : "per_person"
-    const totalAmount = calculateStayTotal(priceBasis, pricePerNight, input.guests, nights)
+
+    // 3.0 Price. The server alone decides it (any total sent by the client is ignored).
+    // A property with at least one active price option is priced by the option the booking
+    // names; a property with none keeps its single price (and price_option_id, quantity and
+    // capacity_units stay NULL, so the booking is stored exactly as before).
+    const requestedOptionId = input.priceOptionId ?? null
+    const activeOptionsRes = await client.query(
+      `SELECT 1 FROM property_price_options WHERE property_id = $1 AND is_active = TRUE LIMIT 1`,
+      [input.propertyId],
+    )
+    const usesOptions = activeOptionsRes.rows.length > 0
+
+    let totalAmount: number
+    let priceOptionId: number | null = null
+    let quantity: number | null = null
+    let capacityUnits: number | null = null
+
+    if (usesOptions || requestedOptionId !== null) {
+      if (requestedOptionId === null) {
+        await client.query("ROLLBACK")
+        return { status: "price_option_required" }
+      }
+      // FOR SHARE: an admin edit of this option waits until the booking is committed.
+      const optionRes = await client.query(
+        `
+          SELECT id, basis, unit_label, price, max_guests_per_unit
+          FROM property_price_options
+          WHERE id = $1
+            AND property_id = $2
+            AND is_active = TRUE
+          FOR SHARE
+        `,
+        [requestedOptionId, input.propertyId],
+      )
+      const optionRow = optionRes.rows[0]
+      if (!optionRow || !isPriceOptionBasis(optionRow.basis)) {
+        await client.query("ROLLBACK")
+        return { status: "price_option_unavailable" }
+      }
+      const quote = quoteOptionStay(
+        {
+          basis: optionRow.basis,
+          price: Number(optionRow.price),
+          unitLabel: isUnitLabel(optionRow.unit_label) ? optionRow.unit_label : null,
+          maxGuestsPerUnit:
+            optionRow.max_guests_per_unit === null ? null : Number(optionRow.max_guests_per_unit),
+        },
+        input.guests,
+        input.quantity,
+        nights,
+      )
+      if (!quote.ok) {
+        await client.query("ROLLBACK")
+        return { status: "price_option_rejected", error: quote.error }
+      }
+      totalAmount = quote.totalAmount
+      priceOptionId = Number(optionRow.id)
+      quantity = quote.quantity
+      capacityUnits = quote.capacityUnits
+    } else {
+      totalAmount = calculateStayTotal(priceBasis, pricePerNight, input.guests, nights)
+    }
+    // What this booking holds on each night (same rule as occupancy.ts).
+    const heldCapacity = capacityUnits ?? input.guests
 
     // 3.1 Duplicate submission check (double click / retry). It runs under the property
     // row lock taken above, so two identical concurrent requests are serialised: the
@@ -452,11 +567,22 @@ export async function createBookingTransaction(
           AND check_out = $4
           AND guests = $5
           AND total_amount = $6
+          AND price_option_id IS NOT DISTINCT FROM $7
+          AND quantity IS NOT DISTINCT FROM $8
           AND status != 'cancelled'
           AND created_at >= NOW() - INTERVAL '10 minutes'
         LIMIT 1
       `,
-      [input.userId, input.propertyId, input.checkIn, input.checkOut, input.guests, totalAmount],
+      [
+        input.userId,
+        input.propertyId,
+        input.checkIn,
+        input.checkOut,
+        input.guests,
+        totalAmount,
+        priceOptionId,
+        quantity,
+      ],
     )
     if (duplicateRes.rows.length > 0) {
       await client.query("ROLLBACK")
@@ -482,14 +608,14 @@ export async function createBookingTransaction(
 
     // 4. Capacity check, per night: the busiest night of the stay must still have room
     // (the property row is locked above, so this cannot race with another booking).
-    const bookedGuests = await getPeakNightlyGuests(
+    const bookedCapacity = await getPeakNightlyGuests(
       client,
       input.propertyId,
       input.checkIn,
       input.checkOut,
     )
-    const availableCapacity = capacity - bookedGuests
-    if (input.guests > availableCapacity) {
+    const availableCapacity = capacity - bookedCapacity
+    if (heldCapacity > availableCapacity) {
       await client.query("ROLLBACK")
       return { status: "capacity_unavailable" }
     }
@@ -506,9 +632,12 @@ export async function createBookingTransaction(
           total_amount,
           status,
           payment_status,
-          contact_phone
+          contact_phone,
+          price_option_id,
+          quantity,
+          capacity_units
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, 'unpaid', $8)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, 'unpaid', $8, $9, $10, $11)
         RETURNING
           id,
           user_id,
@@ -520,6 +649,9 @@ export async function createBookingTransaction(
           status,
           payment_status,
           contact_phone,
+          price_option_id,
+          quantity,
+          capacity_units,
           created_at,
           updated_at
       `,
@@ -532,6 +664,9 @@ export async function createBookingTransaction(
         totalAmount,
         "pending",
         trimmedPhone || null,
+        priceOptionId,
+        quantity,
+        capacityUnits,
       ],
     )
 
@@ -558,6 +693,10 @@ export type AdminBooking = {
   totalAmount: number
   status: string
   paymentStatus: string
+  /** Tents or rooms booked (per_unit options); null otherwise. */
+  quantity: number | null
+  /** Label of the price option booked; null when the booking has none. */
+  priceOptionLabel: string | null
   createdAt?: Date
   updatedAt?: Date
   user: {
@@ -586,6 +725,8 @@ export type AdminBookingRow = {
   total_amount: number | string
   status: string
   payment_status: string
+  quantity?: number | string | null
+  price_option_label?: string | null
   created_at?: Date | string | null
   updated_at?: Date | string | null
   user_name: string
@@ -609,6 +750,8 @@ function mapRowToAdminBooking(row: AdminBookingRow): AdminBooking {
     totalAmount: Number(row.total_amount),
     status: row.status,
     paymentStatus: row.payment_status || "unpaid",
+    quantity: nullableNumber(row.quantity),
+    priceOptionLabel: row.price_option_label ?? null,
     createdAt: row.created_at ? new Date(row.created_at) : undefined,
     updatedAt: row.updated_at ? new Date(row.updated_at) : undefined,
     user: {
@@ -675,6 +818,8 @@ export async function findAllBookingsWithDetails(filters?: BookingFilters): Prom
       b.total_amount,
       b.status,
       b.payment_status,
+      b.quantity,
+      o.label AS price_option_label,
       b.created_at,
       b.updated_at,
       u.name AS user_name,
@@ -688,6 +833,7 @@ export async function findAllBookingsWithDetails(filters?: BookingFilters): Prom
     FROM bookings b
     JOIN users u ON b.user_id = u.id
     JOIN properties p ON b.property_id = p.id
+    LEFT JOIN property_price_options o ON o.id = b.price_option_id
     ${whereClause}
     ORDER BY b.id DESC
   `, values)
@@ -731,6 +877,9 @@ export async function updateBookingStatus(
         status,
         payment_status,
         contact_phone,
+        price_option_id,
+        quantity,
+        capacity_units,
         created_at,
         updated_at
     `,

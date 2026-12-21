@@ -52,7 +52,8 @@ describe("GET /api/camps propertyType", () => {
     expect(tent).toMatchObject({ propertyType: "tent", priceBasis: "per_person", price: 1000 })
     expect(stay).toMatchObject({ propertyType: "homestay", priceBasis: "per_room", price: 1000 })
     expect(Object.keys(tent!).sort()).toEqual(
-      ["id", "image", "location", "name", "price", "priceBasis", "propertyType", "rating"].sort(),
+      // priceOptions, timings and contactPhone: migration 011 (empty list / null when not set).
+      ["contactPhone", "id", "image", "location", "name", "price", "priceBasis", "priceOptions", "propertyType", "rating", "timings"].sort(),
     )
   })
 })

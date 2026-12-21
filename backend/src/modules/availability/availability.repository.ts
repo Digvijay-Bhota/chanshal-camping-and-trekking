@@ -119,7 +119,8 @@ export async function getAdminPropertyAvailability(
     `
       SELECT
         TO_CHAR(d.date, 'YYYY-MM-DD') AS date,
-        COALESCE(SUM(b.guests), 0) AS booked_guests,
+        -- Same rule as occupancy.ts: capacity_units when set, otherwise guests.
+        COALESCE(SUM(COALESCE(b.capacity_units, b.guests)), 0) AS booked_guests,
         (
           SELECT reason FROM property_availability_blocks pab
           WHERE pab.property_id = $1
