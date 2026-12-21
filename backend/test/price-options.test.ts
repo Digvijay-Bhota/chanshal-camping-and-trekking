@@ -571,3 +571,129 @@ describe("validatePriceOptionFields", () => {
     expect(validatePriceOptionFields({ basis: "per_person", unitLabel: "tent" }, existing)).toMatchObject({ ok: false })
   })
 })
+
+// Placeholder numbers only (all zeros): never a real phone number in tests.
+describe("property contact phone", () => {
+  const VALID_PLUS = "+000000000000" // 12 digits with +
+  const VALID_10 = "0000000000"
+  const VALID_15 = "000000000000000"
+
+  async function storedPhone(id: number) {
+    return (await pool.query(`SELECT contact_phone FROM properties WHERE id = $1`, [id])).rows[0].contact_phone
+  }
+
+  it("admin create stores it; public camps and the admin list return it as contactPhone", async () => {
+    const res = await request("POST", "/api/admin/properties", adminCookie, {
+      name: `Contact Phone ${runTag}`, propertyType: "camp", location: "Test Location",
+      pricePerNight: LEGACY_PRICE, contactPhone: `  ${VALID_PLUS}  `,
+    })
+    expect(res.status).toBe(201)
+    const property = (await res.json()).property
+    createdPropertyIds.push(Number(property.id))
+    expect(property.contactPhone).toBe(VALID_PLUS)
+    expect(await storedPhone(property.id)).toBe(VALID_PLUS)
+
+    expect((await (await fetch(`${baseUrl}/api/camps/${property.id}`)).json()).contactPhone).toBe(VALID_PLUS)
+    const list = await (await fetch(`${baseUrl}/api/camps`)).json()
+    expect(list.find((c: { id: number }) => c.id === property.id).contactPhone).toBe(VALID_PLUS)
+    const adminList = await (await request("GET", "/api/admin/properties", adminCookie)).json()
+    expect(adminList.find((p: { id: number }) => p.id === property.id).contactPhone).toBe(VALID_PLUS)
+  })
+
+  it("a property without one returns null", async () => {
+    const propertyId = await insertProperty()
+    expect((await (await fetch(`${baseUrl}/api/camps/${propertyId}`)).json()).contactPhone).toBeNull()
+  })
+
+  it("admin update sets it, and empty or null clears it", async () => {
+    const propertyId = await insertProperty()
+    const path = `/api/admin/properties/${propertyId}`
+
+    const set10 = await request("PATCH", path, adminCookie, { contactPhone: VALID_10 })
+    expect(set10.status).toBe(200)
+    expect((await set10.json()).property.contactPhone).toBe(VALID_10)
+
+    expect((await request("PATCH", path, adminCookie, { contactPhone: VALID_15 })).status).toBe(200)
+    expect(await storedPhone(propertyId)).toBe(VALID_15)
+
+    const cleared = await request("PATCH", path, adminCookie, { contactPhone: "" })
+    expect(cleared.status).toBe(200)
+    expect((await cleared.json()).property.contactPhone).toBeNull()
+
+    await request("PATCH", path, adminCookie, { contactPhone: VALID_10 })
+    expect((await request("PATCH", path, adminCookie, { contactPhone: null })).status).toBe(200)
+    expect(await storedPhone(propertyId)).toBeNull()
+  })
+
+  it.each([
+    "000000000", // 9 digits
+    "0000000000000000", // 16 digits
+    "+00 0000 0000",
+    "00-0000-0000",
+    "++0000000000",
+    "0000000000+",
+    "abcdefghij",
+    1000000000,
+    true,
+  ])("rejects %j with 400 on create and update", async (bad) => {
+    const created = await request("POST", "/api/admin/properties", adminCookie, {
+      name: `Bad Phone ${runTag}`, propertyType: "camp", location: "Test Location",
+      pricePerNight: LEGACY_PRICE, contactPhone: bad,
+    })
+    expect(created.status).toBe(400)
+    expect((await created.json()).message).toBe("Contact phone must be 10 to 15 digits with an optional leading +")
+
+    const propertyId = await insertProperty()
+    await pool.query(`UPDATE properties SET contact_phone = $2 WHERE id = $1`, [propertyId, VALID_10])
+    const updated = await request("PATCH", `/api/admin/properties/${propertyId}`, adminCookie, { contactPhone: bad })
+    expect(updated.status).toBe(400)
+    expect(await storedPhone(propertyId)).toBe(VALID_10)
+  })
+})
+
+describe("booking lists show the price option label and quantity", () => {
+  it("GET /api/bookings and GET /api/admin/bookings", async () => {
+    const { propertyId, tentId, personId } = await optionProperty(30)
+    const legacyId = await insertProperty()
+
+    const tent = await book(propertyId, "2036-01-01", "2036-01-02", 5, { priceOptionId: tentId, quantity: 2, userId: guest.id })
+    const person = await book(propertyId, "2036-01-05", "2036-01-06", 2, { priceOptionId: personId, userId: guest.id })
+    const legacy = await book(legacyId, "2036-01-10", "2036-01-11", 2, { userId: guest.id })
+    expect([tent.status, person.status, legacy.status]).toEqual(["success", "success", "success"])
+    if (tent.status !== "success" || person.status !== "success" || legacy.status !== "success") return
+
+    const expected = new Map([
+      [tent.booking.id, { priceOptionLabel: "4-person tent", quantity: 2 }],
+      [person.booking.id, { priceOptionLabel: "Shared", quantity: null }],
+      [legacy.booking.id, { priceOptionLabel: null, quantity: null }],
+    ])
+
+    const mine = await request("GET", "/api/bookings", guestCookie)
+    expect(mine.status).toBe(200)
+    const mineList = (await mine.json()) as Array<Record<string, unknown>>
+    for (const [id, fields] of expected) {
+      const row = mineList.find((b) => b.id === id)
+      expect(row).toMatchObject({ ...fields, people: expect.any(Number), total: expect.any(Number) })
+      expect(row).toHaveProperty("priceOptionLabel")
+      expect(row).toHaveProperty("quantity")
+    }
+
+    const adminRows: Array<Record<string, unknown>> = []
+    for (const id of [propertyId, legacyId]) {
+      const res = await request("GET", `/api/admin/bookings?propertyId=${id}`, adminCookie)
+      expect(res.status).toBe(200)
+      adminRows.push(...(await res.json()))
+    }
+    for (const [id, fields] of expected) {
+      const row = adminRows.find((b) => b.id === id)
+      expect(row).toMatchObject({ ...fields, guests: expect.any(Number), totalAmount: expect.any(Number) })
+      expect(row).toHaveProperty("priceOptionLabel")
+      expect(row).toHaveProperty("quantity")
+    }
+
+    // A deactivated option keeps its label on past bookings.
+    await pool.query(`UPDATE property_price_options SET is_active = FALSE WHERE id = $1`, [tentId])
+    const after = (await (await request("GET", "/api/bookings", guestCookie)).json()) as Array<Record<string, unknown>>
+    expect(after.find((b) => b.id === tent.booking.id)).toMatchObject({ priceOptionLabel: "4-person tent", quantity: 2 })
+  })
+})

@@ -58,6 +58,7 @@ import {
 } from "./modules/auth/auth.middleware"
 import {
   Booking,
+  UserBooking,
   createBooking,
   findAllBookings,
   findBookingById,
@@ -755,6 +756,7 @@ app.get("/api/camps", async (_: Request, res: Response) => {
       rating: property.rating,
       image: property.imageUrl,
       timings: property.timings,
+      contactPhone: property.contactPhone,
       // Active options, ordered by sort_order then id. Empty: the property uses its single price.
       priceOptions: optionsByProperty.get(property.id) ?? [],
     }))
@@ -799,6 +801,7 @@ app.get("/api/camps/:id", async (req: Request, res: Response) => {
       rating: property.rating,
       image: property.imageUrl,
       timings: property.timings,
+      contactPhone: property.contactPhone,
       priceOptions: optionsByProperty.get(property.id) ?? [],
     }
 
@@ -1233,7 +1236,7 @@ app.get(
 
       const today = todayInIndia()
 
-      const fullBookings = dbBookings.map((b: Booking) => {
+      const fullBookings = dbBookings.map((b: UserBooking) => {
         const property = propertiesMap.get(b.propertyId)
 
         const camp = property
@@ -1261,6 +1264,8 @@ app.get(
           total: b.totalAmount,
           status: b.status,
           paymentStatus: b.paymentStatus,
+          priceOptionLabel: b.priceOptionLabel,
+          quantity: b.quantity,
           camp,
           cancellationInfo: cancellationInfoFor(b, today),
         }
@@ -1898,6 +1903,22 @@ function normaliseTimings(timings: unknown): string | null | undefined {
   return trimmed === "" ? null : trimmed
 }
 
+// Property contact phone: digits with an optional leading +, 10 to 15 digits. null or "" clears
+// it. Only surrounding whitespace is trimmed; spaces, dashes or brackets inside are refused.
+const CONTACT_PHONE_PATTERN = /^\+?\d{10,15}$/
+const CONTACT_PHONE_ERROR = "Contact phone must be 10 to 15 digits with an optional leading +"
+
+type ContactPhoneResult = { ok: true; value: string | null | undefined } | { ok: false }
+
+function parseContactPhone(contactPhone: unknown): ContactPhoneResult {
+  if (contactPhone === undefined) return { ok: true, value: undefined }
+  if (contactPhone === null) return { ok: true, value: null }
+  if (typeof contactPhone !== "string") return { ok: false }
+  const trimmed = contactPhone.trim()
+  if (trimmed === "") return { ok: true, value: null }
+  return CONTACT_PHONE_PATTERN.test(trimmed) ? { ok: true, value: trimmed } : { ok: false }
+}
+
 /* =========================
    ADMIN PRICE OPTIONS
 ========================= */
@@ -2068,6 +2089,7 @@ app.post(
       imageUrl,
       capacity,
       timings,
+      contactPhone,
     } = req.body
 
     if (!name || typeof name !== "string" || name.trim() === "") {
@@ -2077,6 +2099,11 @@ app.post(
     const timingsError = validateTimings(timings)
     if (timingsError) {
       return res.status(400).json({ message: timingsError })
+    }
+
+    const parsedContactPhone = parseContactPhone(contactPhone)
+    if (!parsedContactPhone.ok) {
+      return res.status(400).json({ message: CONTACT_PHONE_ERROR })
     }
 
     if (
@@ -2158,6 +2185,7 @@ app.post(
         imageUrl: typeof imageUrl === "string" ? imageUrl.trim() : null,
         capacity: capacity !== undefined && capacity !== null ? capacity : undefined,
         timings: normaliseTimings(timings) ?? null,
+        contactPhone: parsedContactPhone.value ?? null,
       })
 
       return res.status(201).json({
@@ -2193,6 +2221,7 @@ app.patch(
       imageUrl,
       capacity,
       timings,
+      contactPhone,
     } = req.body
 
     if (
@@ -2205,7 +2234,8 @@ app.patch(
       rating === undefined &&
       imageUrl === undefined &&
       capacity === undefined &&
-      timings === undefined
+      timings === undefined &&
+      contactPhone === undefined
     ) {
       return res
         .status(400)
@@ -2314,6 +2344,14 @@ app.patch(
         return res.status(400).json({ message: timingsError })
       }
       updatePayload.timings = normaliseTimings(timings)
+    }
+
+    if (contactPhone !== undefined) {
+      const parsedContactPhone = parseContactPhone(contactPhone)
+      if (!parsedContactPhone.ok) {
+        return res.status(400).json({ message: CONTACT_PHONE_ERROR })
+      }
+      updatePayload.contactPhone = parsedContactPhone.value
     }
 
     try {

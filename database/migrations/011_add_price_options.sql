@@ -58,6 +58,8 @@ ALTER TABLE bookings
 CREATE INDEX idx_bookings_price_option_id
   ON bookings(price_option_id);
 
--- 3. Free-text check-in / check-out timings shown to guests.
+-- 3. Free-text check-in / check-out timings shown to guests, and the property's own contact
+-- number (digits with an optional leading +, 10 to 15 digits; checked by the API).
 ALTER TABLE properties
-  ADD COLUMN timings TEXT NULL;
+  ADD COLUMN timings TEXT NULL,
+  ADD COLUMN contact_phone TEXT NULL;

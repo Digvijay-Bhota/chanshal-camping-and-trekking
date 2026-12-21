@@ -255,35 +255,43 @@ export async function deleteBooking(id: number): Promise<boolean> {
   return (result.rowCount ?? 0) > 0
 }
 
+/** A user's booking, with the label of the price option it was made with (null when none). */
+export type UserBooking = Booking & { priceOptionLabel: string | null }
+
 export async function findBookingsByUserId(
   userId: number,
-): Promise<Booking[]> {
-  const result = await pool.query<BookingRow>(
+): Promise<UserBooking[]> {
+  const result = await pool.query<BookingRow & { price_option_label: string | null }>(
     `
       SELECT
-        id,
-        user_id,
-        property_id,
-        check_in,
-        check_out,
-        guests,
-        total_amount,
-        status,
-        payment_status,
-        contact_phone,
-        price_option_id,
-        quantity,
-        capacity_units,
-        created_at,
-        updated_at
-      FROM bookings
-      WHERE user_id = $1
-      ORDER BY id ASC
+        b.id,
+        b.user_id,
+        b.property_id,
+        b.check_in,
+        b.check_out,
+        b.guests,
+        b.total_amount,
+        b.status,
+        b.payment_status,
+        b.contact_phone,
+        b.price_option_id,
+        b.quantity,
+        b.capacity_units,
+        b.created_at,
+        b.updated_at,
+        o.label AS price_option_label
+      FROM bookings b
+      LEFT JOIN property_price_options o ON o.id = b.price_option_id
+      WHERE b.user_id = $1
+      ORDER BY b.id ASC
     `,
     [userId],
   )
 
-  return result.rows.map(mapRowToBooking)
+  return result.rows.map((row) => ({
+    ...mapRowToBooking(row),
+    priceOptionLabel: row.price_option_label ?? null,
+  }))
 }
 
 export async function cancelBookingForUser(
@@ -685,6 +693,10 @@ export type AdminBooking = {
   totalAmount: number
   status: string
   paymentStatus: string
+  /** Tents or rooms booked (per_unit options); null otherwise. */
+  quantity: number | null
+  /** Label of the price option booked; null when the booking has none. */
+  priceOptionLabel: string | null
   createdAt?: Date
   updatedAt?: Date
   user: {
@@ -713,6 +725,8 @@ export type AdminBookingRow = {
   total_amount: number | string
   status: string
   payment_status: string
+  quantity?: number | string | null
+  price_option_label?: string | null
   created_at?: Date | string | null
   updated_at?: Date | string | null
   user_name: string
@@ -736,6 +750,8 @@ function mapRowToAdminBooking(row: AdminBookingRow): AdminBooking {
     totalAmount: Number(row.total_amount),
     status: row.status,
     paymentStatus: row.payment_status || "unpaid",
+    quantity: nullableNumber(row.quantity),
+    priceOptionLabel: row.price_option_label ?? null,
     createdAt: row.created_at ? new Date(row.created_at) : undefined,
     updatedAt: row.updated_at ? new Date(row.updated_at) : undefined,
     user: {
@@ -802,6 +818,8 @@ export async function findAllBookingsWithDetails(filters?: BookingFilters): Prom
       b.total_amount,
       b.status,
       b.payment_status,
+      b.quantity,
+      o.label AS price_option_label,
       b.created_at,
       b.updated_at,
       u.name AS user_name,
@@ -815,6 +833,7 @@ export async function findAllBookingsWithDetails(filters?: BookingFilters): Prom
     FROM bookings b
     JOIN users u ON b.user_id = u.id
     JOIN properties p ON b.property_id = p.id
+    LEFT JOIN property_price_options o ON o.id = b.price_option_id
     ${whereClause}
     ORDER BY b.id DESC
   `, values)
