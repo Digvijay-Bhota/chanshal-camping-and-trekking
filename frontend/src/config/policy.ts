@@ -25,6 +25,10 @@ export const PEAK_PARTIAL_MIN_DAYS = 8 // 8 to 14 days     -> 50% (WhatsApp)
 // Add other peak dates here only after adding them to backend extraPeakRanges
 export const PEAK_DATES_LABEL = "24 Dec and 31 Dec"
 
+// Unpaid pending bookings are released after this many minutes.
+// Keep in sync with UNPAID_BOOKING_EXPIRY_MINUTES in backend/src/modules/bookings/booking.repository.ts
+export const UNPAID_BOOKING_EXPIRY_MINUTES = 30
+
 export const REFUND_WORKING_DAYS = "5 to 7 working days"
 
 export const LAST_UPDATED = "20 December 2026"
