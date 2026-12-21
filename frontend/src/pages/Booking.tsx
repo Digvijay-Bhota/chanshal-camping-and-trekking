@@ -1,4 +1,5 @@
 import { Link, useParams, useNavigate } from "react-router-dom"
+import { ExternalLink } from "lucide-react"
 import { useEffect, useState } from "react"
 import toast from "react-hot-toast"
 import { motion } from "framer-motion"
@@ -6,9 +7,24 @@ import { useAuth } from "../context/AuthContext"
 import { MAX_STAY_NIGHTS, addDaysToDateString, todayInIndia } from "../utils/date"
 import { paymentFailureToast, paymentUnconfirmedToast } from "../utils/paymentToast"
 import { handleSessionExpired, isUnauthorized } from "../utils/sessionExpired"
-import SamplePriceTag from "../components/SamplePriceTag"
+import ContactLinks from "../components/ContactLinks"
+import PhotoPlaceholder, { hasImage } from "../components/PhotoPlaceholder"
+import PriceOptionPicker from "../components/PriceOptionPicker"
+import Stepper from "../components/Stepper"
 import { POLICY_SUMMARY } from "../config/policy"
-import { calculateStayTotal, priceBasisLabel, type PriceBasis } from "../utils/pricing"
+import {
+  calculateOptionStayTotal,
+  calculateStayTotal,
+  formatRupees,
+  lowestPriceOption,
+  mapsSearchUrl,
+  maxGuestsForUnits,
+  maxUnitsForCapacity,
+  optionUnitText,
+  priceBasisLabel,
+  type PriceBasis,
+  type PriceOption,
+} from "../utils/pricing"
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "")
 
@@ -19,7 +35,14 @@ type Camp = {
   priceBasis?: PriceBasis
   location: string
   rating: number
-  image: string
+  /** Null or empty when the property has no photo yet. */
+  image: string | null
+  /** Free text, e.g. check-in and check-out times; null when not set. */
+  timings?: string | null
+  /** The property's own phone number (digits, optional leading +); null or absent when not set. */
+  contactPhone?: string | null
+  /** Active price options. Empty or absent: the single price above applies, as before. */
+  priceOptions?: PriceOption[]
 }
 
 /* 🎬 CONTENT REVEAL ANIMATION */
@@ -104,6 +127,10 @@ function Booking() {
     message?: string
     blocked?: boolean
   } | null>(null)
+
+  // Price options: the chosen option (null = the first one) and, for a tent/room option, how many.
+  const [optionId, setOptionId] = useState<number | null>(null)
+  const [unitCount, setUnitCount] = useState(1)
 
   const [form, setForm] = useState({
     name: user?.name || "",
@@ -195,12 +222,34 @@ function Booking() {
       </div>
     )
 
-  const total = calculateStayTotal(
-    camp.priceBasis,
-    camp.price,
-    Number(form.people || 1),
-    Number(form.days || 1),
-  )
+  // A property with active price options is priced by them; the first one is preselected.
+  // A property without options behaves exactly as before.
+  const priceOptions = camp.priceOptions ?? []
+  const selectedOption = priceOptions.find(o => o.id === optionId) ?? priceOptions[0] ?? null
+  const isPerUnit = selectedOption?.basis === "per_unit"
+  const unitName = selectedOption?.unitLabel ?? "unit"
+
+  // Tents/rooms: at most capacity / size (capacity is known once dates are chosen), and guests
+  // at most units x size. The server enforces the same rules; this keeps the steppers honest.
+  const maxUnits =
+    isPerUnit && selectedOption
+      ? maxUnitsForCapacity(selectedOption, availability?.availableCapacity ?? availability?.capacity)
+      : 1
+  const quantity = isPerUnit ? Math.min(Math.max(1, unitCount), maxUnits) : 1
+  const maxGuests = isPerUnit && selectedOption ? maxGuestsForUnits(selectedOption, quantity) : Infinity
+  const guests = isPerUnit ? Math.min(Math.max(1, Number(form.people) || 1), maxGuests) : Number(form.people || 1)
+  // Capacity the stay holds: a tent or room blocks its full size, however many people use it.
+  const heldCapacity = isPerUnit ? maxGuests : form.people
+
+  const total = selectedOption
+    ? calculateOptionStayTotal(selectedOption, guests, quantity, Number(form.days || 1))
+    : calculateStayTotal(
+        camp.priceBasis,
+        camp.price,
+        Number(form.people || 1),
+        Number(form.days || 1),
+      )
+  const lowestOption = lowestPriceOption(priceOptions)
 
   const today = todayInIndia()
   const staysTooLong = Number(form.days) > MAX_STAY_NIGHTS
@@ -210,7 +259,7 @@ function Booking() {
     !acceptedPolicy ||
     checkingAvailability ||
     staysTooLong ||
-    (availability !== null && (!availability.available || form.people > (availability.availableCapacity ?? 0)))
+    (availability !== null && (!availability.available || heldCapacity > (availability.availableCapacity ?? 0)))
 
   const handleSubmit = async () => {
     if (!acceptedPolicy) {
@@ -245,6 +294,8 @@ function Booking() {
           ...form,
           campId: id,
           total,
+          // Only for a property with price options. The server prices the stay from these.
+          ...(selectedOption ? { people: guests, priceOptionId: selectedOption.id, quantity } : {}),
         }),
       })
 
@@ -310,7 +361,7 @@ function Booking() {
         currency: orderData.currency,
         name: camp.name,
         description: `Booking #${newBookingId} - ${camp.name}`,
-        image: camp.image,
+        image: hasImage(camp.image) ? camp.image : undefined,
         order_id: orderData.orderId,
         prefill: {
           name: form.name,
@@ -390,12 +441,18 @@ function Booking() {
       >
 
         {/* 🖼 IMAGE */}
-        <motion.img
-          layoutId={`camp-image-${camp.id}`}
-          src={camp.image}
-          alt={camp.name}
-          className="w-full h-64 object-cover"
-        />
+        {hasImage(camp.image) ? (
+          <motion.img
+            layoutId={`camp-image-${camp.id}`}
+            src={camp.image}
+            alt={camp.name}
+            className="w-full h-64 object-cover"
+          />
+        ) : (
+          <div className="h-64 w-full">
+            <PhotoPlaceholder />
+          </div>
+        )}
 
         {/* 🎬 CONTENT */}
         <motion.div
@@ -408,22 +465,56 @@ function Booking() {
           <h1 className="text-3xl font-bold">{camp.name}</h1>
           <p className="mt-2">📍 {camp.location}</p>
 
-          <p className="text-green-700 dark:text-green-500 text-xl font-bold">
-            ₹{camp.price}
-            <span className="ml-1 text-sm font-normal text-gray-600 dark:text-gray-400">
-              {priceBasisLabel(camp.priceBasis)}
-            </span>
-            <SamplePriceTag />
-          </p>
+          {/* Google Maps search for the location text; opens in a new tab. */}
+          <a
+            href={mapsSearchUrl(camp.location)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded font-semibold text-green-800 underline
+                       hover:text-green-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600
+                       focus-visible:ring-offset-2 dark:text-green-400 dark:hover:text-green-300
+                       dark:focus-visible:ring-green-400 dark:focus-visible:ring-offset-gray-800"
+          >
+            How to reach
+            <ExternalLink aria-hidden="true" size={16} />
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+
+          <ContactLinks phone={camp.contactPhone} />
+
+          {camp.timings && (
+            <p className="mt-1 text-sm text-gray-800 dark:text-gray-200">
+              <span className="font-semibold">Timings</span>
+              <span className="whitespace-pre-line">: {camp.timings}</span>
+            </p>
+          )}
+
+          {lowestOption ? (
+            <p className="text-green-700 dark:text-green-500 text-xl font-bold">
+              <span className="mr-1 text-sm font-normal text-gray-600 dark:text-gray-400">From</span>
+              {formatRupees(lowestOption.price)}
+              <span className="ml-1 text-sm font-normal text-gray-600 dark:text-gray-400">
+                {optionUnitText(lowestOption)}
+              </span>
+            </p>
+          ) : (
+            <p className="text-green-700 dark:text-green-500 text-xl font-bold">
+              ₹{camp.price}
+              <span className="ml-1 text-sm font-normal text-gray-600 dark:text-gray-400">
+                {priceBasisLabel(camp.priceBasis)}
+              </span>
+            </p>
+          )}
 
           {/* 📝 FORM */}
           <div className="mt-6 space-y-4 pb-28">
 
             <div>
-              <label className="block text-sm font-semibold mb-1 text-gray-700 dark:text-gray-200">
+              <label htmlFor="booking-name" className="block text-sm font-semibold mb-1 text-gray-700 dark:text-gray-200">
                 👤 Full Name
               </label>
               <input
+                id="booking-name"
                 placeholder="Your Name"
                 value={form.name}
                 onChange={e =>
@@ -434,10 +525,11 @@ function Booking() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold mb-1 text-gray-700 dark:text-gray-200">
+              <label htmlFor="booking-phone" className="block text-sm font-semibold mb-1 text-gray-700 dark:text-gray-200">
                 📞 Phone Number
               </label>
               <input
+                id="booking-phone"
                 placeholder="Phone Number"
                 value={form.phone}
                 onChange={e =>
@@ -447,6 +539,15 @@ function Booking() {
               />
             </div>
 
+            {/* 🏷️ PRICE OPTIONS (only for a property that has them) */}
+            {selectedOption && (
+              <PriceOptionPicker
+                options={priceOptions}
+                selectedId={selectedOption.id}
+                onSelect={setOptionId}
+              />
+            )}
+
             {/* 📅 STAY PARAMETERS SECTION */}
             <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-700 space-y-4">
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-2">
@@ -454,10 +555,11 @@ function Booking() {
               </h3>
 
               <div>
-                <label className="block text-sm font-semibold mb-1 text-gray-700 dark:text-gray-200">
+                <label htmlFor="booking-date" className="block text-sm font-semibold mb-1 text-gray-700 dark:text-gray-200">
                   📅 Check-in Date
                 </label>
                 <input
+                  id="booking-date"
                   type="date"
                   min={today}
                   value={form.date}
@@ -468,31 +570,57 @@ function Booking() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold mb-1 text-gray-700 dark:text-gray-200">
-                    👥 Number of Guests
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={form.people}
-                    onChange={e =>
-                      setForm({
-                        ...form,
-                        people: Number(e.target.value),
-                      })
-                    }
-                    className="w-full p-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:border-green-500 transition"
-                    placeholder="Number of People"
+              {/* Tent/room option: how many units, then guests up to what those units hold. */}
+              {isPerUnit && selectedOption && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Stepper
+                    id="unit-count"
+                    label={`Number of ${unitName}s`}
+                    value={quantity}
+                    max={maxUnits}
+                    onChange={setUnitCount}
+                    hint={`Up to ${maxUnits} ${maxUnits === 1 ? unitName : `${unitName}s`} for these dates`}
+                  />
+                  <Stepper
+                    id="guest-count"
+                    label="Guests"
+                    value={guests}
+                    max={maxGuests}
+                    onChange={n => setForm({ ...form, people: n })}
+                    hint={`Up to ${maxGuests} ${maxGuests === 1 ? "guest" : "guests"} in ${quantity} ${quantity === 1 ? unitName : `${unitName}s`}`}
                   />
                 </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-4">
+                {!isPerUnit && (
+                  <div>
+                    <label htmlFor="booking-guests" className="block text-sm font-semibold mb-1 text-gray-700 dark:text-gray-200">
+                      👥 Number of Guests
+                    </label>
+                    <input
+                      id="booking-guests"
+                      type="number"
+                      min="1"
+                      value={form.people}
+                      onChange={e =>
+                        setForm({
+                          ...form,
+                          people: Number(e.target.value),
+                        })
+                      }
+                      className="w-full p-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:border-green-500 transition"
+                      placeholder="Number of People"
+                    />
+                  </div>
+                )}
 
                 <div>
-                  <label className="block text-sm font-semibold mb-1 text-gray-700 dark:text-gray-200">
+                  <label htmlFor="booking-days" className="block text-sm font-semibold mb-1 text-gray-700 dark:text-gray-200">
                     🗓 Duration (Days)
                   </label>
                   <input
+                    id="booking-days"
                     type="number"
                     min="1"
                     max={MAX_STAY_NIGHTS}
@@ -524,7 +652,7 @@ function Booking() {
                   ) : availability !== null ? (
                     <span
                       className={`text-xs font-bold ${
-                        availability.available && form.people <= (availability.availableCapacity ?? 0)
+                        availability.available && heldCapacity <= (availability.availableCapacity ?? 0)
                           ? "text-green-700 dark:text-green-400"
                           : "text-red-700 dark:text-red-400"
                       }`}
@@ -533,7 +661,7 @@ function Booking() {
                         ? availability.blocked
                           ? "Property is closed for the selected dates."
                           : "Not available for these dates"
-                        : form.people > (availability.availableCapacity ?? 0)
+                        : heldCapacity > (availability.availableCapacity ?? 0)
                         ? `Only ${availability.availableCapacity} guests are available for these dates.`
                         : `Available — ${availability.availableCapacity} guests remaining`}
                     </span>
@@ -587,7 +715,9 @@ function Booking() {
 
             <div className="flex justify-between text-lg font-bold">
               <span>Total</span>
-              <span className="text-green-700 dark:text-green-500">₹ {total}<SamplePriceTag /></span>
+              <span className="text-green-700 dark:text-green-500">
+                {selectedOption ? formatRupees(total) : `₹ ${total}`}
+              </span>
             </div>
 
             <button

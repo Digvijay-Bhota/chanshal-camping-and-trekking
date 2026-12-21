@@ -1,7 +1,9 @@
 import { useEffect, useState, useCallback } from "react"
 import toast from "react-hot-toast"
 import { Plus, Edit3, Power, MapPin, RefreshCw, X, ShieldCheck, PowerOff } from "lucide-react"
-import SamplePriceTag from "../components/SamplePriceTag"
+import AdminPriceOptions from "../components/AdminPriceOptions"
+import PropertyExtraFields from "../components/PropertyExtraFields"
+import { emptyToNull, validatePropertyExtras, type PropertyExtrasErrors } from "../utils/contactPhone"
 import { PRICE_BASIS_OPTIONS, priceBasisLabel, type PriceBasis } from "../utils/pricing"
 
 export interface Property {
@@ -15,6 +17,10 @@ export interface Property {
   rating: number
   imageUrl: string | null
   isActive: boolean
+  /** Free text shown on the booking page; null when not set. */
+  timings?: string | null
+  /** Digits with an optional leading +; null when not set. */
+  contactPhone?: string | null
 }
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "")
@@ -29,6 +35,8 @@ function AdminProperties() {
   const [showAddModal, setShowAddModal] = useState<boolean>(false)
   const [editingProperty, setEditingProperty] = useState<Property | null>(null)
   const [deactivatingProperty, setDeactivatingProperty] = useState<Property | null>(null)
+  // Problems with Timings / Contact phone, shown next to the fields of the open form.
+  const [extrasErrors, setExtrasErrors] = useState<PropertyExtrasErrors>({})
 
   // Add form state
   const [addForm, setAddForm] = useState({
@@ -40,6 +48,8 @@ function AdminProperties() {
     priceBasis: "per_person" as PriceBasis,
     rating: 4.5,
     imageUrl: "",
+    timings: "",
+    contactPhone: "",
   })
 
   // Edit form state
@@ -52,6 +62,8 @@ function AdminProperties() {
     priceBasis: "per_person" as PriceBasis,
     rating: 4.5,
     imageUrl: "",
+    timings: "",
+    contactPhone: "",
   })
 
   const fetchProperties = useCallback(async () => {
@@ -104,6 +116,10 @@ function AdminProperties() {
       return
     }
 
+    const addExtras = validatePropertyExtras(addForm.timings, addForm.contactPhone)
+    setExtrasErrors(addExtras)
+    if (Object.keys(addExtras).length > 0) return
+
     setSubmitting(true)
     try {
       const res = await fetch(`${API}/api/admin/properties`, {
@@ -119,6 +135,8 @@ function AdminProperties() {
           priceBasis: addForm.priceBasis,
           rating: Number(addForm.rating),
           imageUrl: addForm.imageUrl.trim() || null,
+          timings: emptyToNull(addForm.timings),
+          contactPhone: emptyToNull(addForm.contactPhone),
         }),
       })
 
@@ -136,6 +154,8 @@ function AdminProperties() {
           priceBasis: "per_person" as PriceBasis,
           rating: 4.5,
           imageUrl: "",
+          timings: "",
+          contactPhone: "",
         })
         await fetchProperties()
       } else if (res.status === 401 || res.status === 403) {
@@ -162,7 +182,10 @@ function AdminProperties() {
       priceBasis: property.priceBasis ?? "per_person",
       rating: property.rating,
       imageUrl: property.imageUrl || "",
+      timings: property.timings || "",
+      contactPhone: property.contactPhone || "",
     })
+    setExtrasErrors({})
   }
 
   // EDIT PROPERTY
@@ -185,6 +208,10 @@ function AdminProperties() {
       return
     }
 
+    const editExtras = validatePropertyExtras(editForm.timings, editForm.contactPhone)
+    setExtrasErrors(editExtras)
+    if (Object.keys(editExtras).length > 0) return
+
     setSubmitting(true)
     try {
       const res = await fetch(`${API}/api/admin/properties/${editingProperty.id}`, {
@@ -200,6 +227,8 @@ function AdminProperties() {
           priceBasis: editForm.priceBasis,
           rating: Number(editForm.rating),
           imageUrl: editForm.imageUrl.trim() || null,
+          timings: emptyToNull(editForm.timings),
+          contactPhone: emptyToNull(editForm.contactPhone),
         }),
       })
 
@@ -282,7 +311,7 @@ function AdminProperties() {
             </button>
 
             <button
-              onClick={() => setShowAddModal(true)}
+              onClick={() => { setExtrasErrors({}); setShowAddModal(true) }}
               className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-green-700 rounded-lg hover:bg-green-800 shadow-sm transition"
             >
               <Plus size={18} />
@@ -368,7 +397,7 @@ function AdminProperties() {
                       )}
 
                       <div className="pt-2 text-lg font-extrabold text-green-600 dark:text-green-400">
-                        ₹{p.pricePerNight}<SamplePriceTag /> <span className="text-xs font-normal text-gray-500 dark:text-gray-400">{priceBasisLabel(p.priceBasis)}</span>
+                        ₹{p.pricePerNight} <span className="text-xs font-normal text-gray-500 dark:text-gray-400">{priceBasisLabel(p.priceBasis)}</span>
                       </div>
                     </div>
                   </div>
@@ -473,7 +502,7 @@ function AdminProperties() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1">
-                      Price per Night (₹) *<SamplePriceTag />
+                      Price per Night (₹) *
                     </label>
                     <input
                       type="number"
@@ -517,10 +546,11 @@ function AdminProperties() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1">
+                  <label htmlFor="add-image-url" className="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1">
                     Image URL
                   </label>
                   <input
+                    id="add-image-url"
                     type="url"
                     placeholder="https://..."
                     value={addForm.imageUrl}
@@ -528,6 +558,14 @@ function AdminProperties() {
                     className="w-full p-2.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:border-green-500"
                   />
                 </div>
+
+                <PropertyExtraFields
+                  idPrefix="add"
+                  timings={addForm.timings}
+                  contactPhone={addForm.contactPhone}
+                  errors={extrasErrors}
+                  onChange={(field, value) => setAddForm({ ...addForm, [field]: value })}
+                />
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1">
@@ -567,7 +605,7 @@ function AdminProperties() {
         {/* ================= EDIT PROPERTY MODAL ================= */}
         {editingProperty && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-white dark:bg-gray-800 rounded-2xl max-w-lg w-full p-6 border border-gray-200 dark:border-gray-700 shadow-2xl space-y-4">
+            <div className="bg-white dark:bg-gray-800 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 border border-gray-200 dark:border-gray-700 shadow-2xl space-y-4">
               <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 pb-3">
                 <h3 className="text-xl font-bold text-gray-900 dark:text-white">
                   ✏️ Edit Property (#{editingProperty.id})
@@ -628,7 +666,7 @@ function AdminProperties() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1">
-                      Price per Night (₹) *<SamplePriceTag />
+                      Price per Night (₹) *
                     </label>
                     <input
                       type="number"
@@ -672,16 +710,25 @@ function AdminProperties() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1">
+                  <label htmlFor="edit-image-url" className="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1">
                     Image URL
                   </label>
                   <input
+                    id="edit-image-url"
                     type="url"
                     value={editForm.imageUrl}
                     onChange={e => setEditForm({ ...editForm, imageUrl: e.target.value })}
                     className="w-full p-2.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:border-green-500"
                   />
                 </div>
+
+                <PropertyExtraFields
+                  idPrefix="edit"
+                  timings={editForm.timings}
+                  contactPhone={editForm.contactPhone}
+                  errors={extrasErrors}
+                  onChange={(field, value) => setEditForm({ ...editForm, [field]: value })}
+                />
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1">
@@ -713,6 +760,9 @@ function AdminProperties() {
                   </button>
                 </div>
               </form>
+
+              {/* Price options: a separate section with its own requests (it cannot sit inside the form above). */}
+              <AdminPriceOptions key={editingProperty.id} propertyId={editingProperty.id} />
             </div>
           </div>
         )}

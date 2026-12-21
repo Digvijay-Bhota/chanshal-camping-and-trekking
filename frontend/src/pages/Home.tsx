@@ -4,7 +4,7 @@ import Hero from "../components/Hero"
 import CampCard from "../components/CampCard"
 import { motion } from "framer-motion"
 import CampCardSkeleton from "../components/CampCardSkeleton"
-import type { PriceBasis } from "../utils/pricing"
+import type { PriceBasis, PriceOption } from "../utils/pricing"
 import Events from "../components/Events"
 import HomeTreks from "../components/HomeTreks"
 import HowBookingWorks from "../components/HowBookingWorks"
@@ -38,7 +38,14 @@ export type Camp = {
   propertyType?: string
   location: string
   rating: number
-  image: string
+  /** Image URL; null or empty when the property has no photo yet. */
+  image: string | null
+  /** Check-in / check-out timings, free text; null when not set. */
+  timings?: string | null
+  /** The property's own phone number (digits, optional leading +); null or absent when not set. */
+  contactPhone?: string | null
+  /** Active price options, cheapest-first not guaranteed. Empty or absent: the single price applies. */
+  priceOptions?: PriceOption[]
 }
 
 /* 🔥 STAGGER CONTAINER */

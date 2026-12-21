@@ -4,7 +4,6 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom"
 import Home from "./Home"
 import StayTypeFilter from "../components/StayTypeFilter"
-import SamplePriceTag from "../components/SamplePriceTag"
 import { TREKS, formatDuration } from "../config/treks"
 import { CAMPS_CACHE_KEY, CAMPS_CACHE_MAX_AGE_MS } from "../utils/campsCache"
 import { parseStayFilter, stayKindOf } from "../utils/stayType"
@@ -17,7 +16,7 @@ const camp = (id: number, name: string, propertyType?: string) => ({
   ...(propertyType === undefined ? {} : { propertyType }),
   location: "Test Location",
   rating: 4,
-  image: "",
+  image: "/images/test.webp",
 })
 
 const MIXED = [
@@ -179,11 +178,11 @@ describe("Home stay-type filter", () => {
     expect(names()).toEqual(["Hill Homestay", "Valley Lodge"])
   })
 
-  it("keeps the Sample price label and per-person/per-room wording on cards", async () => {
+  it("keeps the per-person/per-room wording on cards and no longer marks prices as samples", async () => {
     mockCamps(MIXED)
     await renderHome("/?type=tent")
 
-    expect(screen.getAllByText("Sample price")).toHaveLength(2)
+    expect(screen.queryByText(/sample price/i)).toBeNull()
     expect(screen.getAllByText("per person per night")).toHaveLength(2)
   })
 
@@ -654,12 +653,80 @@ describe("Home basics: alt text and tap targets", () => {
     }
   })
 
-  it("keeps the Sample price label in a colour that passes contrast on the card", () => {
+  it("keeps the price unit wording in a colour that passes contrast on the card", async () => {
     // gray-600 (light) and gray-400 (dark); gray-500 on the gray-100 card was only 4.4:1.
-    render(<SamplePriceTag />)
-    const label = screen.getByText("Sample price")
-    expect(label.className).toContain("text-gray-600")
-    expect(label.className).toContain("dark:text-gray-400")
-    expect(label.className).not.toContain("text-gray-500")
+    mockCamps(MIXED)
+    await renderHome()
+    const unit = screen.getAllByText("per person per night")[0]
+    expect(unit.className).toContain("text-gray-600")
+    expect(unit.className).toContain("dark:text-gray-400")
+    expect(unit.className).not.toContain("text-gray-500")
+  })
+})
+
+const SHARED_TENT = {
+  id: 7,
+  label: "Shared tent",
+  description: "A bed in a shared tent",
+  basis: "per_person",
+  unitLabel: null,
+  price: 750,
+  maxGuestsPerUnit: null,
+}
+const WHOLE_TENT = {
+  id: 8,
+  label: "Whole tent",
+  description: null,
+  basis: "per_unit",
+  unitLabel: "tent",
+  price: 1500,
+  maxGuestsPerUnit: 4,
+}
+
+describe("Home cards: price options and missing photos", () => {
+  const card = (name: string) => screen.getByRole("heading", { level: 2, name }).closest("div")!.parentElement!
+
+  it("shows From the lowest option with its unit, whatever the option order", async () => {
+    mockCamps([{ ...camp(1, "River Tents", "tent"), priceOptions: [WHOLE_TENT, SHARED_TENT] }])
+    await renderHome()
+
+    const text = card("River Tents").textContent ?? ""
+    expect(text).toContain("From")
+    expect(text).toContain("₹750")
+    expect(text).toContain("per person per night")
+    expect(text).not.toContain("₹1,500")
+    expect(text).not.toContain("₹1001")
+  })
+
+  it("uses the unit of the lowest option when that option is per tent", async () => {
+    mockCamps([{ ...camp(1, "River Tents", "tent"), priceOptions: [WHOLE_TENT] }])
+    await renderHome()
+
+    const text = card("River Tents").textContent ?? ""
+    expect(text).toContain("From")
+    expect(text).toContain("₹1,500")
+    expect(text).toContain("per tent per night")
+  })
+
+  it("keeps today's price for a property without options (absent or empty list)", async () => {
+    mockCamps([camp(1, "Plain Camp", "tent"), { ...camp(2, "Empty Options", "tent"), priceOptions: [] }])
+    await renderHome()
+
+    for (const [name, price] of [["Plain Camp", "₹1001"], ["Empty Options", "₹1002"]]) {
+      const text = card(name).textContent ?? ""
+      expect(text).toContain(price)
+      expect(text).toContain("per person per night")
+      expect(text).not.toContain("From")
+    }
+  })
+
+  it("shows a neutral Photos coming soon tile, and no image, when there is no image URL", async () => {
+    mockCamps([{ ...camp(1, "No Photo Camp"), image: null }, { ...camp(2, "Blank Photo Camp"), image: "  " }, camp(3, "Photo Camp")])
+    await renderHome()
+
+    expect(screen.getAllByText("Photos coming soon")).toHaveLength(2)
+    expect(within(card("No Photo Camp")).queryByRole("img")).toBeNull()
+    expect(within(card("Blank Photo Camp")).queryByRole("img")).toBeNull()
+    expect(within(card("Photo Camp")).getByRole("img").getAttribute("src")).toBe("/images/test.webp")
   })
 })

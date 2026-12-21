@@ -2,8 +2,8 @@ import { motion, type Variants } from "framer-motion"
 import { Link } from "react-router-dom"
 import { useState } from "react"
 import type { Camp } from "../pages/Home"
-import SamplePriceTag from "./SamplePriceTag"
-import { priceBasisLabel } from "../utils/pricing"
+import PhotoPlaceholder, { hasImage } from "./PhotoPlaceholder"
+import { formatRupees, lowestPriceOption, optionUnitText, priceBasisLabel } from "../utils/pricing"
 
 const cardVariants: Variants = {
   hidden: { opacity: 0, y: 40 },
@@ -16,6 +16,8 @@ const cardVariants: Variants = {
 
 function CampCard({ camp }: { camp: Camp }) {
   const [loaded, setLoaded] = useState(false)
+  // With price options the card says "From" the cheapest one; without them it shows the single price.
+  const lowest = lowestPriceOption(camp.priceOptions)
 
   return (
     <motion.div
@@ -29,21 +31,27 @@ function CampCard({ camp }: { camp: Camp }) {
       {/* 🖼 IMAGE */}
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-gray-200 dark:bg-gray-700">
 
-        <motion.img
-          layoutId={`camp-image-${camp.id}`}
-          src={camp.image}
-          alt={`Photo of ${camp.name} in ${camp.location}`}
-          onLoad={() => setLoaded(true)}
-          className={`
-            h-full w-full object-cover
-            transition duration-700
-            group-hover:scale-110
-            ${loaded ? "blur-0 scale-100" : "blur-md scale-110"}
-          `}
-        />
+        {hasImage(camp.image) ? (
+          <motion.img
+            layoutId={`camp-image-${camp.id}`}
+            src={camp.image}
+            alt={`Photo of ${camp.name} in ${camp.location}`}
+            onLoad={() => setLoaded(true)}
+            className={`
+              h-full w-full object-cover
+              transition duration-700
+              group-hover:scale-110
+              ${loaded ? "blur-0 scale-100" : "blur-md scale-110"}
+            `}
+          />
+        ) : (
+          <PhotoPlaceholder />
+        )}
 
-        {/* 🌑 GRADIENT */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-70" />
+        {/* 🌑 GRADIENT (only over a real photo; it would dim the placeholder's text) */}
+        {hasImage(camp.image) && (
+          <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-70" />
+        )}
       </div>
 
       {/* 📦 CONTENT */}
@@ -60,13 +68,22 @@ function CampCard({ camp }: { camp: Camp }) {
         {/* Price and Book stay pinned to the bottom so cards of different content align. */}
         <div className="mt-auto flex items-center justify-between gap-2 pt-4">
 
-          <span className="text-green-700 dark:text-green-500 font-bold text-lg">
-            ₹{camp.price}
-            <span className="ml-1 text-xs font-normal text-gray-600 dark:text-gray-400">
-              {priceBasisLabel(camp.priceBasis)}
+          {lowest ? (
+            <span className="text-green-700 dark:text-green-500 font-bold text-lg">
+              <span className="mr-1 text-xs font-normal text-gray-600 dark:text-gray-400">From</span>
+              {formatRupees(lowest.price)}
+              <span className="ml-1 text-xs font-normal text-gray-600 dark:text-gray-400">
+                {optionUnitText(lowest)}
+              </span>
             </span>
-            <SamplePriceTag />
-          </span>
+          ) : (
+            <span className="text-green-700 dark:text-green-500 font-bold text-lg">
+              ₹{camp.price}
+              <span className="ml-1 text-xs font-normal text-gray-600 dark:text-gray-400">
+                {priceBasisLabel(camp.priceBasis)}
+              </span>
+            </span>
+          )}
 
           {/* The link is the button: one focus stop, and a 44px minimum tap target. */}
           <Link
