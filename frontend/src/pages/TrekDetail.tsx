@@ -52,7 +52,7 @@ function TrekDetailView({ trek }: { trek: NonNullable<ReturnType<typeof findTrek
   return (
     <div className="pt-24 pb-10">
       <article className="container max-w-3xl space-y-8">
-        <Link to="/treks" className="text-sm text-green-600 hover:underline dark:text-green-400">
+        <Link to="/treks" className="text-sm text-green-700 hover:underline dark:text-green-400">
           ← All treks
         </Link>
 

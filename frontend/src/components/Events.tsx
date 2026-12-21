@@ -42,7 +42,7 @@ function EventCard({ event }: { event: EventInfo }) {
   return (
     <div className="flex flex-col gap-3 rounded-xl bg-gray-100 p-5 shadow-lg dark:bg-gray-800">
       <h3 className="text-xl font-semibold">{event.name}</h3>
-      <p className="text-sm font-medium text-green-600 dark:text-green-400">📅 {event.dateLabel}</p>
+      <p className="text-sm font-medium text-green-700 dark:text-green-400">📅 {event.dateLabel}</p>
       <p className="text-sm opacity-70">{event.blurb}</p>
 
       {event.videoId ? <VideoSlot videoId={event.videoId} title={`${event.name} video`} /> : null}

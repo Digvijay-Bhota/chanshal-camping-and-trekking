@@ -61,7 +61,7 @@ function PolicyPage({ content }: { content: PolicyPageContent }) {
           className="flex flex-wrap gap-x-6 gap-y-2 border-t border-gray-200 pt-4 text-sm dark:border-gray-800"
         >
           {OTHER_PAGES.filter((p) => p.to !== content.path).map((p) => (
-            <Link key={p.to} to={p.to} className="text-green-600 hover:underline dark:text-green-400">
+            <Link key={p.to} to={p.to} className="text-green-700 hover:underline dark:text-green-400">
               {p.label}
             </Link>
           ))}

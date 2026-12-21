@@ -18,7 +18,7 @@ export function TrekCard({ trek }: { trek: Trek }) {
           {trek.isSample ? <SampleDetailsBadge /> : null}
         </div>
 
-        <p className="text-sm font-medium text-green-600 dark:text-green-400">
+        <p className="text-sm font-medium text-green-700 dark:text-green-400">
           {trek.difficulty} · {formatDuration(trek.durationDays)}
         </p>
 

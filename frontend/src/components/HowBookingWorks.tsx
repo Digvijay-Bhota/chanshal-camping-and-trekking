@@ -34,7 +34,7 @@ function HowBookingWorks() {
 
       <p className="mt-6 text-center text-sm">
         Need to cancel?{" "}
-        <Link to={REFUND_POLICY.path} className="font-medium text-green-600 underline dark:text-green-400">
+        <Link to={REFUND_POLICY.path} className="font-medium text-green-700 underline dark:text-green-400">
           Read our cancellation and refund policy
         </Link>
         .

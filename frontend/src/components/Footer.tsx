@@ -21,29 +21,29 @@ function Footer() {
         </div>
 
         <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-          <Link to="/" className="hover:text-green-500">
+          <Link to="/" className="hover:text-green-700 dark:hover:text-green-400">
             Home
           </Link>
-          <Link to="/treks" className="hover:text-green-500">
+          <Link to="/treks" className="hover:text-green-700 dark:hover:text-green-400">
             Treks
           </Link>
-          <Link to="/my-bookings" className="hover:text-green-500">
+          <Link to="/my-bookings" className="hover:text-green-700 dark:hover:text-green-400">
             My Bookings
           </Link>
-          <Link to="/refund-policy" className="hover:text-green-500">
+          <Link to="/refund-policy" className="hover:text-green-700 dark:hover:text-green-400">
             Refund Policy
           </Link>
-          <Link to="/terms" className="hover:text-green-500">
+          <Link to="/terms" className="hover:text-green-700 dark:hover:text-green-400">
             Terms
           </Link>
-          <Link to="/privacy" className="hover:text-green-500">
+          <Link to="/privacy" className="hover:text-green-700 dark:hover:text-green-400">
             Privacy
           </Link>
           <a
             href={INSTAGRAM_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-green-500"
+            className="hover:text-green-700 dark:hover:text-green-400"
           >
             Instagram @{INSTAGRAM_HANDLE}
           </a>
@@ -51,7 +51,7 @@ function Footer() {
       </div>
 
       <div className="border-t border-gray-200 dark:border-gray-800 py-4
-                      text-center text-xs text-gray-500 dark:text-gray-400">
+                      text-center text-xs text-gray-600 dark:text-gray-400">
         &copy; {year} Chanshal Camping &amp; Trekking
       </div>
     </footer>

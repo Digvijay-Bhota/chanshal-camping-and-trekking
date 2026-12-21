@@ -433,7 +433,7 @@ function MyBookings() {
                   </div>
 
                   {b.camp?.location && (
-                    <p className="text-sm text-gray-400 mb-2">
+                    <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
                       📍 {b.camp.location}
                     </p>
                   )}
@@ -491,7 +491,7 @@ function MyBookings() {
                   <button
                     onClick={() => handlePayNow(b)}
                     disabled={payingId === b.id}
-                    className="w-full bg-emerald-600 hover:bg-emerald-700 py-2 rounded transition disabled:opacity-50 text-white text-sm font-semibold shadow-sm"
+                    className="w-full bg-emerald-700 hover:bg-emerald-800 py-2 rounded transition disabled:opacity-50 text-white text-sm font-semibold shadow-sm"
                   >
                     {payingId === b.id ? "Opening Checkout..." : "Pay Now 💳"}
                   </button>
@@ -522,7 +522,7 @@ function MyBookings() {
                       href={whatsappCancelUrl(b.id)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="block w-full text-center bg-green-600 hover:bg-green-700 py-2 rounded text-white font-semibold transition"
+                      className="block w-full text-center bg-green-700 hover:bg-green-800 py-2 rounded text-white font-semibold transition"
                     >
                       Contact us on WhatsApp
                     </a>
@@ -537,7 +537,7 @@ function MyBookings() {
                   <button
                     onClick={e => openCancelConfirm(b, e.currentTarget)}
                     disabled={deletingId === b.id || payingId === b.id}
-                    className="w-full bg-red-500 py-2 rounded hover:bg-red-600 transition disabled:opacity-50 text-white text-sm font-semibold"
+                    className="w-full bg-red-700 py-2 rounded hover:bg-red-800 transition disabled:opacity-50 text-white text-sm font-semibold"
                   >
                     {deletingId === b.id ? "Cancelling..." : "Cancel Booking"}
                   </button>
