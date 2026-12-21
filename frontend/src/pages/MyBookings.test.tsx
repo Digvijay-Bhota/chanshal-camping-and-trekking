@@ -189,3 +189,25 @@ describe("My Bookings cancel confirmation", () => {
     expect(dialog.textContent).not.toMatch(/refund/i)
   })
 })
+
+describe("My Bookings unpaid expiry line", () => {
+  const EXPIRY_LINE = "Pay within 30 minutes or this booking is released."
+
+  it("shows once for a Pending + Unpaid booking", async () => {
+    mockApi([unpaid])
+    await renderPage()
+
+    expect(screen.getAllByText(EXPIRY_LINE)).toHaveLength(1)
+  })
+
+  it("does not show for paid, cancelled or confirmed-unpaid bookings", async () => {
+    mockApi([
+      paidRefundable,
+      { ...unpaid, id: 23, status: "cancelled" },
+      { ...unpaid, id: 24, status: "confirmed" },
+    ])
+    await renderPage()
+
+    expect(screen.queryByText(EXPIRY_LINE)).toBeNull()
+  })
+})
