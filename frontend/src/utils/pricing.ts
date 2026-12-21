@@ -135,3 +135,13 @@ export function lowestPriceOption(options: PriceOption[] | undefined | null): Pr
 export function mapsSearchUrl(location: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location.trim())}`
 }
+
+/**
+ * What a booking bought, for booking lists: "Tent 4+1" or, for a tent/room option, "Tent 4+1 x 2".
+ * Empty string when the booking has neither (no price options at the time).
+ */
+export function bookedOptionText(label: string | null | undefined, quantity: number | null | undefined): string {
+  const name = typeof label === "string" ? label.trim() : ""
+  const count = typeof quantity === "number" && quantity > 0 ? `x ${quantity}` : ""
+  return [name, count].filter(Boolean).join(" ")
+}

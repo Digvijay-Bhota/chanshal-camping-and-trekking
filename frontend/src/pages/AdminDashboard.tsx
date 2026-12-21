@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react"
 import toast from "react-hot-toast"
 import { CheckCircle, XCircle, Clock, ShieldCheck, RefreshCw } from "lucide-react"
 import AdminAvailability from "../components/AdminAvailability"
+import { bookedOptionText } from "../utils/pricing"
 
 export interface AdminBooking {
   id: number
@@ -13,6 +14,9 @@ export interface AdminBooking {
   totalAmount: number
   status: string
   paymentStatus?: string
+  /** What was booked: the price option's label, and the tents/rooms when it is a per-unit option. */
+  priceOptionLabel?: string | null
+  quantity?: number | null
   createdAt?: string
   updatedAt?: string
   user: {
@@ -423,6 +427,12 @@ function AdminDashboard() {
                           <div className="text-xs text-gray-500 dark:text-gray-400">
                             📍 {b.camp.location}
                           </div>
+
+                          {bookedOptionText(b.priceOptionLabel, b.quantity) && (
+                            <div data-testid="booked-option" className="text-xs font-medium text-gray-800 dark:text-gray-200">
+                              🏷️ {bookedOptionText(b.priceOptionLabel, b.quantity)}
+                            </div>
+                          )}
                         </td>
 
                         {/* DATES */}
@@ -573,6 +583,14 @@ function AdminDashboard() {
                       <span className="text-gray-500">Guests:</span>
                       <p className="dark:text-white font-medium">{detailsData.guests}</p>
                     </div>
+                    {bookedOptionText(detailsData.priceOptionLabel, detailsData.quantity) && (
+                      <div>
+                        <span className="text-gray-500">Booked:</span>
+                        <p className="dark:text-white font-medium">
+                          {bookedOptionText(detailsData.priceOptionLabel, detailsData.quantity)}
+                        </p>
+                      </div>
+                    )}
                     <div>
                       <span className="text-gray-500">Total Amount:</span>
                       <p className="dark:text-white font-medium">₹{detailsData.totalAmount}</p>

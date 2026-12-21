@@ -272,3 +272,28 @@ describe("My Bookings booking number", () => {
     expect(screen.getByText("Booking #22")).toBeTruthy()
   })
 })
+
+describe("My Bookings: what was booked", () => {
+  it("shows the price option and 'x quantity' for a tent booking", async () => {
+    mockApi([{ ...paidRefundable, priceOptionLabel: "Tent 4+1", quantity: 2 }])
+    await renderPage()
+    expect(screen.getByTestId("booked-option").textContent).toContain("Tent 4+1 x 2")
+  })
+
+  it("shows only the label for a per-person option (no quantity)", async () => {
+    mockApi([{ ...paidRefundable, priceOptionLabel: "Shared tent", quantity: null }])
+    await renderPage()
+    const text = screen.getByTestId("booked-option").textContent ?? ""
+    expect(text).toContain("Shared tent")
+    expect(text).not.toContain(" x ")
+  })
+
+  it("shows nothing extra when the label and quantity are both null or absent", async () => {
+    mockApi([
+      { ...paidRefundable, priceOptionLabel: null, quantity: null },
+      { ...unpaid },
+    ])
+    await renderPage()
+    expect(screen.queryByTestId("booked-option")).toBeNull()
+  })
+})

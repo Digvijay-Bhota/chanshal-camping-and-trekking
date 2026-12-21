@@ -42,6 +42,8 @@ export type Camp = {
   image: string | null
   /** Check-in / check-out timings, free text; null when not set. */
   timings?: string | null
+  /** The property's own phone number (digits, optional leading +); null or absent when not set. */
+  contactPhone?: string | null
   /** Active price options, cheapest-first not guaranteed. Empty or absent: the single price applies. */
   priceOptions?: PriceOption[]
 }

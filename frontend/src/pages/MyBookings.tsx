@@ -7,6 +7,7 @@ import { handleSessionExpired, isUnauthorized } from "../utils/sessionExpired"
 import { UNPAID_BOOKING_EXPIRY_MINUTES } from "../config/policy"
 import CancelBookingDialog from "../components/CancelBookingDialog"
 import { WHATSAPP_NUMBER } from "../config/events"
+import { bookedOptionText } from "../utils/pricing"
 
 type Camp = {
   name: string
@@ -24,6 +25,9 @@ type Booking = {
   total: number
   status?: string
   paymentStatus?: string
+  /** What was booked: the price option's label, and the tents/rooms when it is a per-unit option. */
+  priceOptionLabel?: string | null
+  quantity?: number | null
   camp?: Camp
   // Decided by the server (same rule the cancel endpoint enforces). Unpaid bookings are always allowed.
   cancellationInfo?: {
@@ -443,6 +447,11 @@ function MyBookings() {
 
                   <div className="space-y-1 text-sm text-gray-600 dark:text-gray-300 mb-3">
                     <p className="font-medium text-gray-800 dark:text-gray-200">👤 {b.name}</p>
+                    {bookedOptionText(b.priceOptionLabel, b.quantity) && (
+                      <p data-testid="booked-option" className="font-medium text-gray-800 dark:text-gray-200">
+                        🏷️ {bookedOptionText(b.priceOptionLabel, b.quantity)}
+                      </p>
+                    )}
                     <p>📞 {b.phone}</p>
                   </div>
 

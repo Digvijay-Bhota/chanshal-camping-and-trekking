@@ -7,6 +7,7 @@ import { useAuth } from "../context/AuthContext"
 import { MAX_STAY_NIGHTS, addDaysToDateString, todayInIndia } from "../utils/date"
 import { paymentFailureToast, paymentUnconfirmedToast } from "../utils/paymentToast"
 import { handleSessionExpired, isUnauthorized } from "../utils/sessionExpired"
+import ContactLinks from "../components/ContactLinks"
 import PhotoPlaceholder, { hasImage } from "../components/PhotoPlaceholder"
 import PriceOptionPicker from "../components/PriceOptionPicker"
 import Stepper from "../components/Stepper"
@@ -38,6 +39,8 @@ type Camp = {
   image: string | null
   /** Free text, e.g. check-in and check-out times; null when not set. */
   timings?: string | null
+  /** The property's own phone number (digits, optional leading +); null or absent when not set. */
+  contactPhone?: string | null
   /** Active price options. Empty or absent: the single price above applies, as before. */
   priceOptions?: PriceOption[]
 }
@@ -477,6 +480,8 @@ function Booking() {
             <span className="sr-only">(opens in a new tab)</span>
           </a>
 
+          <ContactLinks phone={camp.contactPhone} />
+
           {camp.timings && (
             <p className="mt-1 text-sm text-gray-800 dark:text-gray-200">
               <span className="font-semibold">Timings</span>
@@ -554,7 +559,7 @@ function Booking() {
                   📅 Check-in Date
                 </label>
                 <input
-                id="booking-date"
+                  id="booking-date"
                   type="date"
                   min={today}
                   value={form.date}
@@ -589,25 +594,25 @@ function Booking() {
 
               <div className="grid grid-cols-2 gap-4">
                 {!isPerUnit && (
-                <div>
-                  <label htmlFor="booking-guests" className="block text-sm font-semibold mb-1 text-gray-700 dark:text-gray-200">
-                    👥 Number of Guests
-                  </label>
-                  <input
-                id="booking-guests"
-                    type="number"
-                    min="1"
-                    value={form.people}
-                    onChange={e =>
-                      setForm({
-                        ...form,
-                        people: Number(e.target.value),
-                      })
-                    }
-                    className="w-full p-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:border-green-500 transition"
-                    placeholder="Number of People"
-                  />
-                </div>
+                  <div>
+                    <label htmlFor="booking-guests" className="block text-sm font-semibold mb-1 text-gray-700 dark:text-gray-200">
+                      👥 Number of Guests
+                    </label>
+                    <input
+                      id="booking-guests"
+                      type="number"
+                      min="1"
+                      value={form.people}
+                      onChange={e =>
+                        setForm({
+                          ...form,
+                          people: Number(e.target.value),
+                        })
+                      }
+                      className="w-full p-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:border-green-500 transition"
+                      placeholder="Number of People"
+                    />
+                  </div>
                 )}
 
                 <div>
@@ -615,7 +620,7 @@ function Booking() {
                     🗓 Duration (Days)
                   </label>
                   <input
-                id="booking-days"
+                    id="booking-days"
                     type="number"
                     min="1"
                     max={MAX_STAY_NIGHTS}

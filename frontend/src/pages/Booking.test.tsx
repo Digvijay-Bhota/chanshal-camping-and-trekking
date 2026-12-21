@@ -341,3 +341,44 @@ describe("Booking: property info and photo", () => {
     expect(screen.queryByText(/sample/i)).toBeNull()
   })
 })
+
+// Obviously fake numbers: tests must never carry a real one.
+const FAKE_PHONE = "+910000000000"
+
+describe("Booking: contact links", () => {
+  it("shows Call and WhatsApp links when the property has a contact phone", async () => {
+    mockApi({ ...BASE_CAMP, contactPhone: FAKE_PHONE })
+    await renderBooking()
+
+    const call = screen.getByRole("link", { name: "Call" })
+    expect(call.getAttribute("href")).toBe(`tel:${FAKE_PHONE}`)
+    expect(call.getAttribute("target")).toBeNull()
+
+    const whatsapp = screen.getByRole("link", { name: /WhatsApp/ })
+    expect(whatsapp.getAttribute("href")).toBe("https://wa.me/910000000000") // digits only, no +
+    expect(whatsapp.getAttribute("target")).toBe("_blank")
+    expect(whatsapp.getAttribute("rel")).toBe("noopener noreferrer")
+
+    for (const link of [call, whatsapp]) {
+      expect(link.className).toContain("min-h-[44px]")
+      expect(link.className).toContain("focus-visible:ring-2")
+      expect(link.className).toContain("dark:text-green-300")
+      expect(link.className).toContain("text-green-800")
+    }
+  })
+
+  it.each([
+    ["absent", undefined],
+    ["null", null],
+    ["empty", ""],
+    ["blank", "   "],
+    ["not a valid number", "call us"],
+  ])("shows nothing when the contact phone is %s", async (_name, contactPhone) => {
+    mockApi({ ...BASE_CAMP, contactPhone })
+    await renderBooking()
+
+    expect(screen.queryByRole("link", { name: "Call" })).toBeNull()
+    expect(screen.queryByRole("link", { name: /WhatsApp/ })).toBeNull()
+    expect(screen.queryByRole("group", { name: "Contact the property" })).toBeNull()
+  })
+})
