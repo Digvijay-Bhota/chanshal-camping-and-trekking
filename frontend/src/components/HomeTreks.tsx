@@ -22,7 +22,7 @@ function HomeTreks() {
               <h3 className="text-lg font-semibold">{trek.name}</h3>
               {trek.isSample ? <SampleDetailsBadge /> : null}
             </div>
-            <p className="mt-1 text-sm font-medium text-green-600 dark:text-green-400">
+            <p className="mt-1 text-sm font-medium text-green-700 dark:text-green-400">
               {trek.difficulty} · {formatDuration(trek.durationDays)}
             </p>
           </li>
@@ -32,7 +32,7 @@ function HomeTreks() {
       <p className="mt-6 text-center">
         <Link
           to="/treks"
-          className="inline-flex min-h-[44px] items-center font-medium text-green-600 hover:underline dark:text-green-400"
+          className="inline-flex min-h-[44px] items-center font-medium text-green-700 hover:underline dark:text-green-400"
         >
           See all treks
         </Link>

@@ -107,7 +107,7 @@ function PaymentSuccess() {
           <div className="pt-4 flex flex-col gap-2">
             <button
               onClick={() => navigate("/my-bookings")}
-              className="w-full py-2.5 px-4 bg-green-600 text-white rounded-lg font-semibold text-sm hover:bg-green-700 transition"
+              className="w-full py-2.5 px-4 bg-green-700 text-white rounded-lg font-semibold text-sm hover:bg-green-800 transition"
             >
               Go to My Bookings
             </button>
@@ -133,14 +133,14 @@ function PaymentSuccess() {
         {/* SUCCESS BANNER CARD */}
         <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-xl overflow-hidden">
           
-          <div className="bg-gradient-to-r from-emerald-500 to-green-600 p-6 text-white text-center space-y-2">
+          <div className="bg-gradient-to-r from-emerald-700 to-green-700 p-6 text-white text-center space-y-2">
             <div className="w-14 h-14 bg-white/20 backdrop-blur rounded-full flex items-center justify-center mx-auto mb-2 text-white">
               <CheckCircle size={32} />
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight">
               Payment Successful! 🎉
             </h1>
-            <p className="text-emerald-100 text-sm font-medium">
+            <p className="text-emerald-50 text-sm font-medium">
               Your reservation has been confirmed and locked.
             </p>
           </div>
@@ -237,7 +237,7 @@ function PaymentSuccess() {
             <div className="pt-4 grid grid-cols-2 gap-3">
               <button
                 onClick={() => navigate("/my-bookings")}
-                className="inline-flex items-center justify-center gap-2 py-3 px-4 bg-green-600 text-white rounded-xl font-bold text-sm hover:bg-green-700 transition shadow-md"
+                className="inline-flex items-center justify-center gap-2 py-3 px-4 bg-green-700 text-white rounded-xl font-bold text-sm hover:bg-green-800 transition shadow-md"
               >
                 View My Bookings <ArrowRight size={16} />
               </button>

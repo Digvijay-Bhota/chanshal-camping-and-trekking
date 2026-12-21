@@ -254,7 +254,7 @@ export default function AdminAvailability() {
 
         <div className="p-6">
           {loading ? (
-            <div className="flex justify-center items-center py-12"><RefreshCw className="animate-spin text-gray-400" size={32} /></div>
+            <div className="flex justify-center items-center py-12"><RefreshCw className="animate-spin text-gray-500 dark:text-gray-400" size={32} /></div>
           ) : availability ? (
             availability.days.length === 0 ? (
               <div className="text-center py-8 text-gray-500 dark:text-gray-400">No dates to display.</div>
@@ -278,7 +278,7 @@ export default function AdminAvailability() {
                         </td>
                         <td className="py-3 px-4">{availability.capacity}</td>
                         <td className="py-3 px-4 font-medium">{day.bookedGuests}</td>
-                        <td className="py-3 px-4 font-medium text-green-600 dark:text-green-400">{day.availableCapacity}</td>
+                        <td className="py-3 px-4 font-medium text-green-700 dark:text-green-400">{day.availableCapacity}</td>
                         <td className="py-3 px-4">
                           {(day as any).blocked ? (
                             <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-800 dark:bg-gray-900/60 dark:text-gray-300 border border-gray-300 dark:border-gray-600">

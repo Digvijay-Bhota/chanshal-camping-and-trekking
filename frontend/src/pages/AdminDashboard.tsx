@@ -302,7 +302,7 @@ function AdminDashboard() {
               onClick={() => setFilterStatus(tab.id)}
               className={`px-3.5 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
                 filterStatus === tab.id
-                  ? "bg-green-600 text-white shadow-sm"
+                  ? "bg-green-700 text-white shadow-sm"
                   : "text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-800"
               }`}
             >
@@ -485,7 +485,7 @@ function AdminDashboard() {
                                 <button
                                   onClick={() => handleUpdateStatus(b.id, "confirmed")}
                                   disabled={isUpdating}
-                                  className="px-2.5 py-1 text-xs font-semibold rounded-md text-white bg-green-600 hover:bg-green-700 disabled:opacity-50 transition shadow-sm"
+                                  className="px-2.5 py-1 text-xs font-semibold rounded-md text-white bg-green-700 hover:bg-green-800 disabled:opacity-50 transition shadow-sm"
                                 >
                                   {isUpdating ? "Updating..." : "Confirm"}
                                 </button>

@@ -394,7 +394,7 @@ function Booking() {
 
           <p className="text-green-700 dark:text-green-500 text-xl font-bold">
             ₹{camp.price}
-            <span className="ml-1 text-sm font-normal text-gray-500 dark:text-gray-400">
+            <span className="ml-1 text-sm font-normal text-gray-600 dark:text-gray-400">
               {priceBasisLabel(camp.priceBasis)}
             </span>
             <SamplePriceTag />
@@ -413,7 +413,7 @@ function Booking() {
                 onChange={e =>
                   setForm({ ...form, name: e.target.value })
                 }
-                className="w-full p-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-400 outline-none focus:border-green-500 transition"
+                className="w-full p-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-300 outline-none focus:border-green-500 transition"
               />
             </div>
 
@@ -427,13 +427,13 @@ function Booking() {
                 onChange={e =>
                   setForm({ ...form, phone: e.target.value })
                 }
-                className="w-full p-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-400 outline-none focus:border-green-500 transition"
+                className="w-full p-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-300 outline-none focus:border-green-500 transition"
               />
             </div>
 
             {/* 📅 STAY PARAMETERS SECTION */}
             <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-700 space-y-4">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-300 mb-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-2">
                 Stay Details
               </h3>
 
@@ -491,7 +491,7 @@ function Booking() {
                     placeholder="Days"
                   />
                   {staysTooLong && (
-                    <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                    <p className="mt-1 text-xs text-red-700 dark:text-red-400">
                       Stays are limited to {MAX_STAY_NIGHTS} nights.
                     </p>
                   )}
@@ -502,15 +502,15 @@ function Booking() {
               {(checkingAvailability || availability !== null) && (
                 <div className="pt-1">
                   {checkingAvailability ? (
-                    <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 animate-pulse">
+                    <span className="text-xs font-semibold text-gray-600 dark:text-gray-400 animate-pulse">
                       Checking availability...
                     </span>
                   ) : availability !== null ? (
                     <span
                       className={`text-xs font-bold ${
                         availability.available && form.people <= (availability.availableCapacity ?? 0)
-                          ? "text-green-600 dark:text-green-400"
-                          : "text-red-600 dark:text-red-400"
+                          ? "text-green-700 dark:text-green-400"
+                          : "text-red-700 dark:text-red-400"
                       }`}
                     >
                       {!availability.available
@@ -543,7 +543,7 @@ function Booking() {
               <Link
                 to="/refund-policy"
                 target="_blank"
-                className="mt-2 inline-block font-semibold text-green-600 hover:underline dark:text-green-400"
+                className="mt-2 inline-block font-semibold text-green-700 hover:underline dark:text-green-400"
               >
                 Read the full refund policy
               </Link>
@@ -555,15 +555,15 @@ function Booking() {
                 checked={acceptedPolicy}
                 onChange={e => setAcceptedPolicy(e.target.checked)}
                 required
-                className="mt-0.5 h-5 w-5 shrink-0 rounded border-gray-300 text-green-500 focus:ring-green-500"
+                className="mt-0.5 h-5 w-5 shrink-0 rounded border-gray-300 text-green-700 focus:ring-green-500"
               />
               <span>
                 I accept the{" "}
-                <Link to="/terms" target="_blank" className="font-semibold text-green-600 underline dark:text-green-400">
+                <Link to="/terms" target="_blank" className="font-semibold text-green-700 underline dark:text-green-400">
                   Terms
                 </Link>{" "}
                 and the{" "}
-                <Link to="/refund-policy" target="_blank" className="font-semibold text-green-600 underline dark:text-green-400">
+                <Link to="/refund-policy" target="_blank" className="font-semibold text-green-700 underline dark:text-green-400">
                   Cancellation Policy
                 </Link>
               </span>

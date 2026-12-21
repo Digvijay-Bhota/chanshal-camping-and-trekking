@@ -283,7 +283,7 @@ function AdminProperties() {
 
             <button
               onClick={() => setShowAddModal(true)}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 shadow-sm transition"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-green-700 rounded-lg hover:bg-green-800 shadow-sm transition"
             >
               <Plus size={18} />
               Add New Camp
@@ -326,7 +326,7 @@ function AdminProperties() {
                           className={`w-full h-full object-cover ${!p.isActive ? "grayscale opacity-75" : ""}`}
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-gray-400 dark:text-gray-500 font-medium">
+                        <div className="w-full h-full flex items-center justify-center text-gray-600 dark:text-gray-300 font-medium">
                           No Image Available
                         </div>
                       )}
@@ -334,7 +334,7 @@ function AdminProperties() {
                       {/* STATUS BADGE */}
                       <div className="absolute top-3 left-3">
                         {p.isActive ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500 text-white shadow-md">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-700 text-white shadow-md">
                             <ShieldCheck size={12} /> Active
                           </span>
                         ) : (
@@ -416,7 +416,7 @@ function AdminProperties() {
                 </h3>
                 <button
                   onClick={() => setShowAddModal(false)}
-                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                  className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
                 >
                   <X size={20} />
                 </button>
@@ -554,7 +554,7 @@ function AdminProperties() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-4 py-2 text-sm font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50"
+                    className="px-4 py-2 text-sm font-medium text-white bg-green-700 rounded-lg hover:bg-green-800 disabled:opacity-50"
                   >
                     {submitting ? "Creating..." : "Create Property"}
                   </button>
@@ -574,7 +574,7 @@ function AdminProperties() {
                 </h3>
                 <button
                   onClick={() => setEditingProperty(null)}
-                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                  className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
                 >
                   <X size={20} />
                 </button>
@@ -707,7 +707,7 @@ function AdminProperties() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-4 py-2 text-sm font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50"
+                    className="px-4 py-2 text-sm font-medium text-white bg-green-700 rounded-lg hover:bg-green-800 disabled:opacity-50"
                   >
                     {submitting ? "Saving..." : "Save Changes"}
                   </button>

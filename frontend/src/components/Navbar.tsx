@@ -118,7 +118,7 @@ function Navbar() {
   const linkStyle = (path: string) =>
     location.pathname.startsWith(path)
       ? "text-green-700 dark:text-green-500 font-semibold"
-      : "hover:text-green-500"
+      : "hover:text-green-700 dark:hover:text-green-400"
 
   return (
     <nav
@@ -151,7 +151,7 @@ function Navbar() {
             Treks
           </button>
 
-          <button onClick={goToEvents} className="hover:text-green-500">
+          <button onClick={goToEvents} className="hover:text-green-700 dark:hover:text-green-400">
             Events
           </button>
 
@@ -209,13 +209,13 @@ function Navbar() {
                       <>
                         <button
                           onClick={() => navigate("/admin/bookings")}
-                          className="block w-full text-left hover:text-green-500 mb-2"
+                          className="block w-full text-left hover:text-green-700 dark:hover:text-green-400 mb-2"
                         >
                           Bookings
                         </button>
                         <button
                           onClick={() => navigate("/admin/properties")}
-                          className="block w-full text-left hover:text-green-500 mb-2"
+                          className="block w-full text-left hover:text-green-700 dark:hover:text-green-400 mb-2"
                         >
                           Manage Properties
                         </button>
@@ -224,21 +224,21 @@ function Navbar() {
 
                     <button
                       onClick={() => navigate("/my-bookings")}
-                      className="block w-full text-left hover:text-green-500"
+                      className="block w-full text-left hover:text-green-700 dark:hover:text-green-400"
                     >
                       My Bookings
                     </button>
 
                     <button
                       onClick={() => navigate("/account/password")}
-                      className="block w-full text-left hover:text-green-500 mt-2"
+                      className="block w-full text-left hover:text-green-700 dark:hover:text-green-400 mt-2"
                     >
                       Change Password
                     </button>
 
                     <button
                       onClick={handleLogout}
-                      className="block w-full text-left hover:text-red-500 mt-2"
+                      className="block w-full text-left hover:text-red-700 dark:hover:text-red-400 mt-2"
                     >
                       Logout
                     </button>
@@ -246,7 +246,7 @@ function Navbar() {
                 ) : (
                   <button
                     onClick={() => navigate("/login")}
-                    className="block w-full text-left hover:text-green-500"
+                    className="block w-full text-left hover:text-green-700 dark:hover:text-green-400"
                   >
                     Login
                   </button>
@@ -306,7 +306,7 @@ function Navbar() {
           {isAuthenticated ? (
             <button
               onClick={handleLogout}
-              className="text-red-500"
+              className="text-red-700 dark:text-red-400"
             >
               Logout
             </button>
