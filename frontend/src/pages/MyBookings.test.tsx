@@ -263,3 +263,12 @@ describe("My Bookings session expiry", () => {
     expect(screen.queryByText(/Login page/)).toBeNull()
   })
 })
+
+describe("My Bookings booking number", () => {
+  it("shows \"Booking #\" followed by the id on every card", async () => {
+    mockApi([paidRefundable, unpaid])
+    await renderPage()
+    expect(await screen.findByText("Booking #11")).toBeTruthy()
+    expect(screen.getByText("Booking #22")).toBeTruthy()
+  })
+})

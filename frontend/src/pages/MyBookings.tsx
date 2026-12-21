@@ -387,6 +387,11 @@ function MyBookings() {
 
                 <div className="p-5">
 
+                  {/* BOOKING NUMBER */}
+                  <p className="text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
+                    Booking #{b.id}
+                  </p>
+
                   {/* 🏕 CAMP NAME & BADGES */}
                   <div className="flex items-start justify-between gap-2 mb-2">
                     {b.camp?.name && (
