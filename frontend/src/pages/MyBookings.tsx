@@ -1,7 +1,8 @@
-import { useEffect, useState, useCallback } from "react"
+import { useEffect, useRef, useState, useCallback } from "react"
 import toast from "react-hot-toast"
 import { useAuth } from "../context/AuthContext"
 import SamplePriceTag from "../components/SamplePriceTag"
+import CancelBookingDialog from "../components/CancelBookingDialog"
 import { WHATSAPP_NUMBER } from "../config/events"
 
 type Camp = {
@@ -102,6 +103,10 @@ function MyBookings() {
   const [error, setError] = useState(false)
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [payingId, setPayingId] = useState<number | null>(null)
+  // The booking the guest is being asked to confirm cancelling. Nothing is sent until they confirm.
+  const [confirmBooking, setConfirmBooking] = useState<Booking | null>(null)
+  const cancelTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
 
   const fetchBookings = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -162,6 +167,30 @@ function MyBookings() {
       setDeletingId(null)
     }
   }
+
+  const openCancelConfirm = (booking: Booking, trigger: HTMLButtonElement) => {
+    cancelTriggerRef.current = trigger
+    setConfirmBooking(booking)
+  }
+
+  const closeCancelConfirm = useCallback(() => setConfirmBooking(null), [])
+
+  const confirmCancel = async () => {
+    if (!confirmBooking || deletingId !== null) return
+    await cancelBooking(confirmBooking.id)
+    setConfirmBooking(null)
+  }
+
+  // When the dialog closes, return focus to the Cancel Booking button that opened it.
+  // If that button is gone (booking now cancelled), fall back to the page heading.
+  useEffect(() => {
+    if (confirmBooking !== null) return
+    const trigger = cancelTriggerRef.current
+    cancelTriggerRef.current = null
+    if (!trigger) return
+    if (trigger.isConnected && !trigger.disabled) trigger.focus()
+    else headingRef.current?.focus()
+  }, [confirmBooking])
 
   // 💳 PAY NOW (RAZORPAY CHECKOUT FOR UNPAID BOOKING)
   const handlePayNow = async (booking: Booking) => {
@@ -290,7 +319,7 @@ function MyBookings() {
   return (
     <div className="min-h-screen bg-white text-black dark:bg-gray-900 dark:text-white p-6">
 
-      <h1 className="text-3xl font-bold mb-2">My Bookings 📋</h1>
+      <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-bold mb-2 outline-none">My Bookings 📋</h1>
 
       <h2 className="text-green-700 dark:text-green-500 font-bold mb-6 text-lg">
         Total Spent: ₹ {formatCurrency(totalSpent)}
@@ -468,7 +497,7 @@ function MyBookings() {
                     </p>
                   )}
                   <button
-                    onClick={() => cancelBooking(b.id)}
+                    onClick={e => openCancelConfirm(b, e.currentTarget)}
                     disabled={deletingId === b.id || payingId === b.id}
                     className="w-full bg-red-500 py-2 rounded hover:bg-red-600 transition disabled:opacity-50 text-white text-sm font-semibold"
                   >
@@ -484,6 +513,20 @@ function MyBookings() {
         })}
 
       </div>
+
+      {confirmBooking && (
+        <CancelBookingDialog
+          bookingId={confirmBooking.id}
+          refundAmount={
+            confirmBooking.paymentStatus === "paid" && confirmBooking.cancellationInfo?.allowed === true
+              ? formatCurrency(confirmBooking.total)
+              : null
+          }
+          pending={deletingId === confirmBooking.id}
+          onKeep={closeCancelConfirm}
+          onConfirm={confirmCancel}
+        />
+      )}
     </div>
   )
 }
