@@ -191,7 +191,7 @@ describe("My Bookings cancel confirmation", () => {
 })
 
 describe("My Bookings unpaid expiry line", () => {
-  const EXPIRY_LINE = "Pay within 30 minutes or this booking is released."
+  const EXPIRY_LINE = "Pay within 30 minutes of booking or this booking is released."
 
   it("shows once for a Pending + Unpaid booking", async () => {
     mockApi([unpaid])

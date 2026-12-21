@@ -4,7 +4,7 @@ import toast from "react-hot-toast"
 import { motion } from "framer-motion"
 import { useAuth } from "../context/AuthContext"
 import { MAX_STAY_NIGHTS, addDaysToDateString, todayInIndia } from "../utils/date"
-import { paymentFailureToast } from "../utils/paymentToast"
+import { paymentFailureToast, paymentUnconfirmedToast } from "../utils/paymentToast"
 import SamplePriceTag from "../components/SamplePriceTag"
 import { POLICY_SUMMARY } from "../config/policy"
 import { calculateStayTotal, priceBasisLabel, type PriceBasis } from "../utils/pricing"
@@ -323,17 +323,15 @@ function Booking() {
               }),
             })
 
-            const verifyData = await verifyRes.json().catch(() => ({}))
-
             if (verifyRes.ok) {
               toast.success("Payment successful & booking confirmed! 🎉")
               navigate(`/booking/success/${newBookingId}`)
             } else {
-              toast.error(verifyData.message || "Payment verification failed")
+              paymentUnconfirmedToast(newBookingId)
               navigate("/my-bookings")
             }
           } catch {
-            toast.error("Network error during payment verification")
+            paymentUnconfirmedToast(newBookingId)
             navigate("/my-bookings")
           } finally {
             setSubmitting(false)

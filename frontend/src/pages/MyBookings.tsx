@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react"
 import toast from "react-hot-toast"
 import { useAuth } from "../context/AuthContext"
-import { paymentFailureToast } from "../utils/paymentToast"
+import { paymentFailureToast, paymentUnconfirmedToast } from "../utils/paymentToast"
 import { UNPAID_BOOKING_EXPIRY_MINUTES } from "../config/policy"
 import SamplePriceTag from "../components/SamplePriceTag"
 import CancelBookingDialog from "../components/CancelBookingDialog"
@@ -253,16 +253,14 @@ function MyBookings() {
               }),
             })
 
-            const verifyData = await verifyRes.json().catch(() => ({}))
-
             if (verifyRes.ok) {
               toast.success("Payment verified & booking confirmed! 🎉")
               await fetchBookings()
             } else {
-              toast.error(verifyData.message || "Payment verification failed")
+              paymentUnconfirmedToast(booking.id)
             }
           } catch {
-            toast.error("Network error during payment verification")
+            paymentUnconfirmedToast(booking.id)
           } finally {
             setPayingId(null)
           }
@@ -472,7 +470,7 @@ function MyBookings() {
 
                 {b.status === "pending" && b.paymentStatus === "unpaid" && (
                   <p className="text-xs text-gray-600 dark:text-gray-300 text-center">
-                    Pay within {UNPAID_BOOKING_EXPIRY_MINUTES} minutes or this booking is released.
+                    Pay within {UNPAID_BOOKING_EXPIRY_MINUTES} minutes of booking or this booking is released.
                   </p>
                 )}
 
