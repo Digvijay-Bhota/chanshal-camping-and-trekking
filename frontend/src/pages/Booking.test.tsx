@@ -382,3 +382,80 @@ describe("Booking: contact links", () => {
     expect(screen.queryByRole("group", { name: "Contact the property" })).toBeNull()
   })
 })
+
+describe("Booking: Name and Phone prefill when the user loads after the page", () => {
+  const signedOut: AuthContextType = { ...auth, user: null, isAuthenticated: false, loading: true }
+  const signedIn = (extra: Partial<NonNullable<AuthContextType["user"]>> = {}): AuthContextType => ({
+    ...auth,
+    user: { ...auth.user!, ...extra },
+  })
+
+  const page = (value: AuthContextType) => (
+    <AuthContext.Provider value={value}>
+      <MemoryRouter initialEntries={["/booking/1"]}>
+        <Routes>
+          <Route path="/booking/:id" element={<Booking />} />
+        </Routes>
+      </MemoryRouter>
+    </AuthContext.Provider>
+  )
+
+  /** Opens the page by its address, before the session check has answered. */
+  async function openBeforeUser() {
+    mockApi(BASE_CAMP)
+    const view = render(page(signedOut))
+    await screen.findByRole("heading", { level: 1, name: "River Tents" })
+    return (value: AuthContextType) => view.rerender(page(value))
+  }
+
+  const nameInput = () => screen.getByLabelText(/Full Name/) as HTMLInputElement
+  const phoneInput = () => screen.getByLabelText(/Phone Number/) as HTMLInputElement
+
+  it("fills both once the user is available", async () => {
+    const setAuth = await openBeforeUser()
+    expect(nameInput().value).toBe("")
+    expect(phoneInput().value).toBe("")
+
+    setAuth(signedIn())
+    expect(nameInput().value).toBe("Test Guest")
+    expect(phoneInput().value).toBe("9999999999")
+  })
+
+  it("keeps a typed name and still fills the phone", async () => {
+    const setAuth = await openBeforeUser()
+    type(nameInput(), "A Friend")
+
+    setAuth(signedIn())
+    expect(nameInput().value).toBe("A Friend")
+    expect(phoneInput().value).toBe("9999999999")
+  })
+
+  it("keeps a typed phone and still fills the name", async () => {
+    const setAuth = await openBeforeUser()
+    type(phoneInput(), "0000000000")
+
+    setAuth(signedIn())
+    expect(nameInput().value).toBe("Test Guest")
+    expect(phoneInput().value).toBe("0000000000")
+  })
+
+  it("does not refill a field the guest cleared", async () => {
+    const setAuth = await openBeforeUser()
+    setAuth(signedIn())
+    type(nameInput(), "")
+    type(phoneInput(), "")
+    expect(nameInput().value).toBe("")
+    expect(phoneInput().value).toBe("")
+
+    setAuth(signedIn({ name: "New Name", phone: "8888888888" }))
+    expect(nameInput().value).toBe("")
+    expect(phoneInput().value).toBe("")
+  })
+
+  it("leaves Phone empty for a user without one", async () => {
+    const setAuth = await openBeforeUser()
+    setAuth(signedIn({ phone: null }))
+    expect(nameInput().value).toBe("Test Guest")
+    expect(phoneInput().value).toBe("")
+  })
+})

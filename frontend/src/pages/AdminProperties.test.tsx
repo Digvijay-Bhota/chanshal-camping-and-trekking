@@ -263,6 +263,20 @@ describe("admin property forms: Capacity", () => {
   })
 })
 
+// jsdom does no layout, so these check the classes that cap the height and allow scrolling.
+describe("admin property modals: scrolling on short screens", () => {
+  it.each([
+    ["Add", openAdd, "Create Property"],
+    ["Edit", openEdit, "Save Changes"],
+  ])("caps the %s modal at the screen height and scrolls inside it", async (_name, open, submit) => {
+    mockApi([property()])
+    const panel = await open()
+    expect(panel.className).toContain("max-h-[90vh]")
+    expect(panel.className).toContain("overflow-y-auto")
+    expect(panel.contains(screen.getByRole("button", { name: submit }))).toBe(true)
+  })
+})
+
 describe("contact phone and booked-option helpers", () => {
   it("applies the backend rule: 10 to 15 digits, optional leading +", () => {
     expect(validatePropertyExtras("", "")).toEqual({})

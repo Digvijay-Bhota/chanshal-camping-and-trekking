@@ -1,6 +1,6 @@
 import { Link, useParams, useNavigate } from "react-router-dom"
 import { ExternalLink } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import toast from "react-hot-toast"
 import { motion } from "framer-motion"
 import { useAuth } from "../context/AuthContext"
@@ -140,11 +140,17 @@ function Booking() {
     days: 1,
   })
 
+  // On a reload or direct link the user loads after the form is created, so fill Name and Phone
+  // when they arrive. A field the guest has typed in (even if they cleared it) is left alone.
+  const typed = useRef({ name: false, phone: false })
+
   useEffect(() => {
-    if (user?.name && !form.name) {
-      setForm(prev => ({ ...prev, name: user.name }))
-    }
-  }, [user?.name, form.name])
+    setForm(prev => ({
+      ...prev,
+      name: typed.current.name ? prev.name : user?.name || prev.name,
+      phone: typed.current.phone ? prev.phone : user?.phone || prev.phone,
+    }))
+  }, [user?.name, user?.phone])
 
   useEffect(() => {
     if (!id) return
@@ -517,9 +523,10 @@ function Booking() {
                 id="booking-name"
                 placeholder="Your Name"
                 value={form.name}
-                onChange={e =>
+                onChange={e => {
+                  typed.current.name = true
                   setForm({ ...form, name: e.target.value })
-                }
+                }}
                 className="w-full p-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-300 outline-none focus:border-green-500 transition"
               />
             </div>
@@ -532,9 +539,10 @@ function Booking() {
                 id="booking-phone"
                 placeholder="Phone Number"
                 value={form.phone}
-                onChange={e =>
+                onChange={e => {
+                  typed.current.phone = true
                   setForm({ ...form, phone: e.target.value })
-                }
+                }}
                 className="w-full p-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-300 outline-none focus:border-green-500 transition"
               />
             </div>
