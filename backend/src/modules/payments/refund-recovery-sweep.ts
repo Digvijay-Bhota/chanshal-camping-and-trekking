@@ -1,9 +1,5 @@
 import { executeGatewayRefund } from "./gateway-refund"
-import {
-  Payment,
-  recordRefundFailure,
-  takeOverStaleRefundPayments,
-} from "./payment.repository"
+import { Payment, takeOverStaleRefundPayments } from "./payment.repository"
 import type { SweepLogger } from "../bookings/expiry-sweep"
 
 export const REFUND_RECOVERY_INTERVAL_MS = 5 * 60 * 1000
@@ -12,29 +8,17 @@ export type RecoveryOutcome = "refunded" | "refund_failed" | "missing_provider_p
 
 export type RecoveredRefund = { paymentId: number; bookingId: number; outcome: RecoveryOutcome }
 
-export const MISSING_PROVIDER_PAYMENT_ID_MESSAGE =
-  "Stale refund_pending payment has no provider payment id; cannot refund via the gateway"
+export { MISSING_PROVIDER_PAYMENT_ID_MESSAGE } from "./gateway-refund"
 
 // True while a sweep is running, so a slow sweep is never started a second time on top of
 // itself (the timer just skips that tick).
 let sweepInProgress = false
 
 async function recoverOne(payment: Payment, log: SweepLogger): Promise<RecoveryOutcome> {
-  if (!payment.providerPaymentId || !payment.providerPaymentId.trim()) {
-    // Never call Razorpay without an id. refund_failed is the state the existing manual
-    // retry path understands (it will report the missing id).
-    await recordRefundFailure(payment.id, MISSING_PROVIDER_PAYMENT_ID_MESSAGE)
-    log.error("Stale refund could not be recovered: no provider payment id", {
-      paymentId: payment.id,
-      bookingId: payment.bookingId,
-      outcome: "missing_provider_payment_id",
-    })
-    return "missing_provider_payment_id"
-  }
-
   // previousStatus "refund_failed" makes the executor ask the gateway first and reuse an
   // already-processed refund instead of refunding twice. It records refunded / refund_failed
-  // itself and does not throw for gateway errors.
+  // itself and does not throw for gateway errors. A missing payment id is looked up at the gateway
+  // by the executor; if that fails the payment is left refund_failed, which can be retried.
   const result = await executeGatewayRefund(
     payment,
     payment.bookingId,
@@ -42,7 +26,16 @@ async function recoverOne(payment: Payment, log: SweepLogger): Promise<RecoveryO
     "refundRecoverySweep",
     { notes: { reason: "stale_refund_recovery" } },
   )
-  return result.status === "success" ? "refunded" : "refund_failed"
+  if (result.status === "success") return "refunded"
+  if (result.reason === "missing_provider_payment_id") {
+    log.error("Stale refund could not be recovered: no provider payment id", {
+      paymentId: payment.id,
+      bookingId: payment.bookingId,
+      outcome: "missing_provider_payment_id",
+    })
+    return "missing_provider_payment_id"
+  }
+  return "refund_failed"
 }
 
 // Runs one sweep. Never throws: errors are logged and swallowed so a failing sweep cannot

@@ -35,6 +35,8 @@ import {
   createPaymentOrderWithLock,
   BookingNotConfirmableError,
   claimRefundForCancelledBookingPayment,
+  isRealProviderPaymentId,
+  storeMissingProviderPaymentId,
   Payment,
 } from "./modules/payments/payment.repository"
 import {
@@ -111,6 +113,56 @@ function respondToCancelledBookingRefund(
     return respond(500, "Automatic refund failed; it will be retried")
   }
   return respond(500, `Cannot refund payment for cancelled booking (${outcome.reason})`)
+}
+
+// Whether a webhook payment entity is for exactly the amount and currency we stored.
+function paymentEntityMatchesRecord(entity: Record<string, any>, paymentRecord: Payment): boolean {
+  return (
+    Number(entity.amount) === Math.round(paymentRecord.amount * 100) &&
+    String(entity.currency || "") === paymentRecord.currency
+  )
+}
+
+// A payment can already be captured while its stored gateway id is missing or a placeholder
+// (an older version confirmed order.paid without a real id). Fill in the real one so the
+// payment can be refunded. Callers must have verified the signature, and for webhooks the
+// amount and currency. A stored real id is never replaced. Returns true if an id was stored.
+async function backfillProviderPaymentId(
+  paymentRecord: Payment,
+  razorpayPaymentId: unknown,
+  source: string,
+): Promise<boolean> {
+  if (
+    isRealProviderPaymentId(paymentRecord.providerPaymentId) ||
+    !isRealProviderPaymentId(razorpayPaymentId)
+  ) {
+    return false
+  }
+  const { stored } = await storeMissingProviderPaymentId(paymentRecord.id, razorpayPaymentId)
+  if (stored) {
+    logInfo("Stored missing provider payment id on captured payment", {
+      route: source,
+      bookingId: paymentRecord.bookingId,
+      paymentId: paymentRecord.id,
+    })
+  }
+  return stored
+}
+
+// HMAC-SHA256 checkout signature over "order_id|payment_id", compared in constant time.
+function isValidCheckoutSignature(
+  orderId: string,
+  paymentId: string,
+  signature: string,
+  keySecret: string,
+): boolean {
+  const expected = crypto
+    .createHmac("sha256", keySecret.trim())
+    .update(`${orderId}|${paymentId}`)
+    .digest("hex")
+  const sigBuffer = Buffer.from(signature)
+  const expBuffer = Buffer.from(expected)
+  return sigBuffer.length === expBuffer.length && crypto.timingSafeEqual(sigBuffer, expBuffer)
 }
 
 // ⚡ RAZORPAY WEBHOOK ROUTE (RAW BODY PARSER FOR SIGNATURE VERIFICATION)
@@ -203,6 +255,17 @@ app.post(
 
         // Idempotency check
         if (paymentRecord.status === "captured") {
+          if (
+            paymentEntity.status === "captured" &&
+            paymentEntityMatchesRecord(paymentEntity, paymentRecord) &&
+            (await backfillProviderPaymentId(
+              paymentRecord,
+              razorpayPaymentId,
+              "/api/payments/webhook",
+            ))
+          ) {
+            return respond(200, "Payment already captured; missing payment id stored")
+          }
           return respond(200, "Payment already captured")
         }
         if (isRefundInProgressOrDone(paymentRecord.status)) {
@@ -213,6 +276,10 @@ app.post(
         const expectedAmountInPaise = Math.round(paymentRecord.amount * 100)
         if (amount !== expectedAmountInPaise || currency !== paymentRecord.currency) {
           return respond(400, "Payment amount or currency mismatch")
+        }
+
+        if (!isRealProviderPaymentId(razorpayPaymentId)) {
+          return respond(400, "Missing or invalid payment id in payment entity")
         }
 
         try {
@@ -228,7 +295,7 @@ app.post(
           }
           // The booking was cancelled before this payment arrived. Never revive it:
           // refund the captured payment instead.
-          if (!razorpayPaymentId || paymentEntity.status !== "captured") {
+          if (paymentEntity.status !== "captured") {
             return respond(200, "Payment for cancelled booking is not captured; ignored")
           }
           return respondToCancelledBookingRefund(
@@ -293,8 +360,29 @@ app.post(
           return respond(404, "Payment order not found")
         }
 
+        // order.paid normally also carries the payment. Its id is only usable when it is a real
+        // one, for this order, and captured.
+        const orderPaymentEntity = payload.payment?.entity
+        const orderPaymentId: string | null =
+          isRealProviderPaymentId(orderPaymentEntity?.id) &&
+          orderPaymentEntity.status === "captured" &&
+          (!orderPaymentEntity.order_id || orderPaymentEntity.order_id === razorpayOrderId)
+            ? orderPaymentEntity.id
+            : null
+
         // Idempotency check
         if (paymentRecord.status === "captured") {
+          if (
+            orderPaymentId &&
+            paymentEntityMatchesRecord(orderPaymentEntity, paymentRecord) &&
+            (await backfillProviderPaymentId(
+              paymentRecord,
+              orderPaymentId,
+              "/api/payments/webhook",
+            ))
+          ) {
+            return respond(200, "Order already paid and captured; missing payment id stored")
+          }
           return respond(200, "Order already paid and captured")
         }
         if (isRefundInProgressOrDone(paymentRecord.status)) {
@@ -306,38 +394,34 @@ app.post(
         if (amount !== expectedAmountInPaise || currency !== paymentRecord.currency) {
           return respond(400, "Payment amount or currency mismatch")
         }
+        if (orderPaymentEntity && !paymentEntityMatchesRecord(orderPaymentEntity, paymentRecord)) {
+          return respond(400, "Payment amount or currency mismatch")
+        }
+
+        if (!orderPaymentId) {
+          // Never confirm without the real payment id: the payment could not be refunded later.
+          // The matching payment.captured event (or the browser verify) carries it, so answer
+          // 200 and do not make Razorpay retry this event.
+          logInfo("order.paid without a captured payment id; confirmation deferred", {
+            route: "/api/payments/webhook",
+            bookingId: paymentRecord.bookingId,
+            paymentId: paymentRecord.id,
+          })
+          return respond(200, "Order paid; confirmation deferred to payment.captured or verify")
+        }
 
         try {
           await capturePaymentAndConfirmBooking(
             paymentRecord.id,
             paymentRecord.bookingId,
-            paymentRecord.providerPaymentId || "webhook_order_paid",
+            orderPaymentId,
             signature.trim(),
           )
         } catch (captureError) {
           if (!(captureError instanceof BookingNotConfirmableError)) {
             throw captureError
           }
-          // order.paid also carries the captured payment, needed to refund it.
-          const orderPaymentEntity = payload.payment?.entity
-          if (
-            orderPaymentEntity &&
-            (Number(orderPaymentEntity.amount) !== expectedAmountInPaise ||
-              String(orderPaymentEntity.currency || "") !== paymentRecord.currency)
-          ) {
-            return respond(400, "Payment amount or currency mismatch")
-          }
-          const orderPaymentId = String(orderPaymentEntity?.id || paymentRecord.providerPaymentId || "")
-          if (!orderPaymentId || (orderPaymentEntity && orderPaymentEntity.status !== "captured")) {
-            // Cannot refund without a captured payment id. The matching payment.captured
-            // event carries it and is handled the same way, so do not make Razorpay retry.
-            logError("order.paid for cancelled booking without a captured payment entity", {
-              route: "/api/payments/webhook",
-              bookingId: paymentRecord.bookingId,
-              paymentId: paymentRecord.id,
-            })
-            return respond(200, "Order paid for cancelled booking; refund deferred to payment.captured")
-          }
+          // Cancelled before the payment arrived: refund it instead of reviving the booking.
           return respondToCancelledBookingRefund(
             respond,
             await refundPaymentForCancelledBooking(
@@ -2558,6 +2642,25 @@ app.post(
 
       // Idempotency check: If payment already captured / booking already paid
       if (paymentRecord.status === "captured") {
+        // The answer does not depend on the client's payment id, and that id is only stored
+        // (when ours is missing) if its signature is valid.
+        const secret = process.env.RAZORPAY_KEY_SECRET
+        if (
+          !isRealProviderPaymentId(paymentRecord.providerPaymentId) &&
+          secret?.trim() &&
+          isValidCheckoutSignature(
+            razorpay_order_id.trim(),
+            razorpay_payment_id.trim(),
+            razorpay_signature.trim(),
+            secret,
+          )
+        ) {
+          await backfillProviderPaymentId(
+            paymentRecord,
+            razorpay_payment_id.trim(),
+            "/api/payments/verify",
+          )
+        }
         return res.status(200).json({
           message: "Payment verified",
           bookingId: parsedBookingId,
@@ -2574,20 +2677,14 @@ app.post(
       }
 
       // Signature Verification using HMAC SHA256 & timing-safe comparison
-      const text = `${razorpay_order_id.trim()}|${razorpay_payment_id.trim()}`
-      const generatedSignature = crypto
-        .createHmac("sha256", keySecret.trim())
-        .update(text)
-        .digest("hex")
-
-      const sigBuffer = Buffer.from(razorpay_signature.trim())
-      const genBuffer = Buffer.from(generatedSignature)
-
-      const isValid =
-        sigBuffer.length === genBuffer.length &&
-        crypto.timingSafeEqual(sigBuffer, genBuffer)
-
-      if (!isValid) {
+      if (
+        !isValidCheckoutSignature(
+          razorpay_order_id.trim(),
+          razorpay_payment_id.trim(),
+          razorpay_signature.trim(),
+          keySecret,
+        )
+      ) {
         return res.status(400).json({ message: "Invalid payment signature" })
       }
 
