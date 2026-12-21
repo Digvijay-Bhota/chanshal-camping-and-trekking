@@ -43,3 +43,9 @@ export const WHATSAPP_GENERAL_MESSAGE = "Hi, I have a question about Chanshal Ca
 export function whatsappGeneralUrl(): string {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(WHATSAPP_GENERAL_MESSAGE)}`
 }
+
+// Sent from the "payment not confirmed yet" toast. Carries the booking number so we can find it.
+export function whatsappPaymentUrl(bookingId: number | string): string {
+  const text = `Hi, I paid for booking #${bookingId} but it still shows unpaid. I paid at (time): `
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`
+}
