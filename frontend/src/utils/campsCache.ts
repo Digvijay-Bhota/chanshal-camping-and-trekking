@@ -9,7 +9,7 @@
 import type { Camp } from "../pages/Home"
 
 // Bump the version when the Camp shape changes so old entries are ignored instead of misread.
-export const CAMPS_CACHE_KEY = "chanshal:camps:v1"
+export const CAMPS_CACHE_KEY = "chanshal:camps:v2"
 export const CAMPS_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
 type CachedCamps = { savedAt: number; camps: Camp[] }

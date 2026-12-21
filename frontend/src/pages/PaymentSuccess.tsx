@@ -2,7 +2,6 @@ import { useEffect, useState, useCallback } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { CheckCircle, ShieldCheck, MapPin, Calendar, Users, ArrowRight, Home } from "lucide-react"
 import toast from "react-hot-toast"
-import SamplePriceTag from "../components/SamplePriceTag"
 
 interface Camp {
   name: string
@@ -229,7 +228,6 @@ function PaymentSuccess() {
               </span>
               <span className="text-2xl font-black text-green-600 dark:text-green-400">
                 ₹{formatCurrency(booking.total)}
-                <SamplePriceTag />
               </span>
             </div>
 

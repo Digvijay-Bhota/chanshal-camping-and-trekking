@@ -30,7 +30,7 @@ export const EVENTS: EventInfo[] = [
   },
 ]
 
-export const EVENT_PRICE_LABEL = "Sample price: ₹1,500 per person"
+export const EVENT_PRICE_LABEL = "₹1,500 per person"
 
 export function whatsappEnquiryUrl(event: Pick<EventInfo, "name" | "dateLabel">): string {
   const text = `Hi, I would like to enquire about the ${event.name} on ${event.dateLabel}.`

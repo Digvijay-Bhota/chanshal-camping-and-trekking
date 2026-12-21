@@ -5,7 +5,6 @@ import { useAuth } from "../context/AuthContext"
 import { paymentFailureToast, paymentUnconfirmedToast } from "../utils/paymentToast"
 import { handleSessionExpired, isUnauthorized } from "../utils/sessionExpired"
 import { UNPAID_BOOKING_EXPIRY_MINUTES } from "../config/policy"
-import SamplePriceTag from "../components/SamplePriceTag"
 import CancelBookingDialog from "../components/CancelBookingDialog"
 import { WHATSAPP_NUMBER } from "../config/events"
 
@@ -355,7 +354,6 @@ function MyBookings() {
 
       <h2 className="text-green-700 dark:text-green-500 font-bold mb-6 text-lg">
         Total Spent: ₹ {formatCurrency(totalSpent)}
-        <SamplePriceTag />
       </h2>
 
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -482,7 +480,6 @@ function MyBookings() {
                     <span className="text-xs text-gray-500 dark:text-gray-300 uppercase font-semibold">Total</span>
                     <span className="text-green-700 dark:text-green-400 font-bold text-lg">
                       ₹ {formatCurrency(b.total)}
-                      <SamplePriceTag />
                     </span>
                   </div>
 
