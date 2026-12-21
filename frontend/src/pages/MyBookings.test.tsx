@@ -1,0 +1,191 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import MyBookings from "./MyBookings"
+import { AuthContext, type AuthContextType } from "../context/AuthContext"
+
+const auth: AuthContextType = {
+  user: { id: 1, name: "Test Guest", email: "g@example.com", phone: "9999999999", role: "user" },
+  isAuthenticated: true,
+  loading: false,
+  refreshUser: async () => {},
+}
+
+type BookingFixture = Record<string, unknown>
+
+const paidRefundable: BookingFixture = {
+  id: 11,
+  name: "Test Guest",
+  phone: "9999999999",
+  date: "2027-02-10",
+  people: 2,
+  days: 1,
+  total: 5000,
+  status: "confirmed",
+  paymentStatus: "paid",
+  camp: { name: "River Tents", image: "", location: "Test Location" },
+  cancellationInfo: { allowed: true, cutoffDays: 3, isPeak: false, daysBefore: 20 },
+}
+
+const unpaid: BookingFixture = {
+  id: 22,
+  name: "Test Guest",
+  phone: "9999999999",
+  date: "2027-02-12",
+  people: 1,
+  days: 1,
+  total: 1200,
+  status: "pending",
+  paymentStatus: "unpaid",
+  camp: { name: "Pine Camp", image: "", location: "Test Location" },
+}
+
+type FetchCall = { url: string; method: string }
+
+/** Mocks fetch: GET /api/bookings lists `bookings`; DELETE is recorded and answered by `onDelete`. */
+function mockApi(bookings: BookingFixture[], onDelete: () => Promise<unknown> = async () => ({ ok: true, json: async () => ({}) })) {
+  const calls: FetchCall[] = []
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? "GET"
+    calls.push({ url, method })
+    if (method === "DELETE") return onDelete()
+    return { ok: true, json: async () => bookings }
+  })
+  vi.stubGlobal("fetch", fetchMock)
+  return { deleteCalls: () => calls.filter(c => c.method === "DELETE") }
+}
+
+async function renderPage() {
+  render(
+    <AuthContext.Provider value={auth}>
+      <MyBookings />
+    </AuthContext.Provider>,
+  )
+  await screen.findByRole("heading", { name: /My Bookings/ })
+}
+
+beforeEach(() => {
+  vi.unstubAllGlobals()
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe("My Bookings cancel confirmation", () => {
+  it("shows a dialog when Cancel Booking is clicked and sends no DELETE", async () => {
+    const api = mockApi([paidRefundable])
+    await renderPage()
+
+    expect(screen.queryByRole("dialog")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Cancel Booking" }))
+
+    const dialog = screen.getByRole("dialog")
+    expect(dialog.getAttribute("aria-modal")).toBe("true")
+    expect(dialog.getAttribute("aria-labelledby")).toBeTruthy()
+    expect(screen.getByRole("dialog", { name: "Cancel booking #11?" })).toBe(dialog)
+    expect(api.deleteCalls()).toHaveLength(0)
+  })
+
+  it("focuses Keep booking on open", async () => {
+    mockApi([paidRefundable])
+    await renderPage()
+    fireEvent.click(screen.getByRole("button", { name: "Cancel Booking" }))
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Keep booking" }))
+  })
+
+  it("closes on Keep booking, makes no DELETE and returns focus to Cancel Booking", async () => {
+    const api = mockApi([paidRefundable])
+    await renderPage()
+    const trigger = screen.getByRole("button", { name: "Cancel Booking" })
+    fireEvent.click(trigger)
+
+    fireEvent.click(screen.getByRole("button", { name: "Keep booking" }))
+
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(api.deleteCalls()).toHaveLength(0)
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it("closes on Esc and on a backdrop click without sending anything", async () => {
+    const api = mockApi([paidRefundable])
+    await renderPage()
+    const trigger = screen.getByRole("button", { name: "Cancel Booking" })
+
+    fireEvent.click(trigger)
+    fireEvent.keyDown(document, { key: "Escape" })
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole("dialog").parentElement as HTMLElement)
+    expect(screen.queryByRole("dialog")).toBeNull()
+
+    // A click inside the panel must not count as a backdrop click.
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole("dialog"))
+    expect(screen.getByRole("dialog")).toBeTruthy()
+
+    expect(api.deleteCalls()).toHaveLength(0)
+  })
+
+  it("makes exactly one DELETE to /api/bookings/:id on Yes, cancel booking", async () => {
+    const api = mockApi([paidRefundable])
+    await renderPage()
+    fireEvent.click(screen.getByRole("button", { name: "Cancel Booking" }))
+
+    fireEvent.click(screen.getByRole("button", { name: "Yes, cancel booking" }))
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(api.deleteCalls()).toHaveLength(1)
+    expect(api.deleteCalls()[0].url).toMatch(/\/api\/bookings\/11$/)
+  })
+
+  it("disables both buttons and ignores Esc and backdrop while cancelling", async () => {
+    let finish!: () => void
+    const api = mockApi([paidRefundable], () => new Promise(resolve => (finish = () => resolve({ ok: true, json: async () => ({}) }))))
+    await renderPage()
+    fireEvent.click(screen.getByRole("button", { name: "Cancel Booking" }))
+    fireEvent.click(screen.getByRole("button", { name: "Yes, cancel booking" }))
+
+    // The card's own button also reads "Cancelling...", so look inside the dialog.
+    const dialog = screen.getByRole("dialog")
+    const confirm = await within(dialog).findByRole("button", { name: "Cancelling..." })
+    const keep = within(dialog).getByRole("button", { name: "Keep booking" }) as HTMLButtonElement
+    expect((confirm as HTMLButtonElement).disabled).toBe(true)
+    expect(keep.disabled).toBe(true)
+
+    fireEvent.keyDown(document, { key: "Escape" })
+    fireEvent.click(screen.getByRole("dialog").parentElement as HTMLElement)
+    fireEvent.click(confirm)
+    expect(screen.getByRole("dialog")).toBeTruthy()
+    expect(api.deleteCalls()).toHaveLength(1)
+
+    await act(async () => finish())
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(api.deleteCalls()).toHaveLength(1)
+  })
+
+  it("shows the refund amount for a paid, refundable booking", async () => {
+    mockApi([paidRefundable])
+    await renderPage()
+    fireEvent.click(screen.getByRole("button", { name: "Cancel Booking" }))
+
+    const dialog = screen.getByRole("dialog")
+    expect(dialog.textContent).toContain("Cancel booking #11?")
+    expect(dialog.textContent).toContain("Your full refund of ₹5,000 will be started right away. This cannot be undone.")
+    // No promise about how long the refund takes.
+    expect(dialog.textContent).not.toMatch(/\bdays?\b|\bhours?\b|within/i)
+  })
+
+  it("shows no refund text for an unpaid booking", async () => {
+    mockApi([unpaid])
+    await renderPage()
+    fireEvent.click(screen.getByRole("button", { name: "Cancel Booking" }))
+
+    const dialog = screen.getByRole("dialog")
+    expect(dialog.textContent).toContain("Cancel booking #22?")
+    expect(dialog.textContent).toContain("This cannot be undone.")
+    expect(dialog.textContent).not.toMatch(/refund/i)
+  })
+})
