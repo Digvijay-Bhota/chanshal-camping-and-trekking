@@ -461,7 +461,7 @@ function AdminProperties() {
         {/* ================= ADD PROPERTY MODAL ================= */}
         {showAddModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-white dark:bg-gray-800 rounded-2xl max-w-lg w-full p-6 border border-gray-200 dark:border-gray-700 shadow-2xl space-y-4">
+            <div className="bg-white dark:bg-gray-800 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 border border-gray-200 dark:border-gray-700 shadow-2xl space-y-4">
               <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 pb-3">
                 <h3 className="text-xl font-bold text-gray-900 dark:text-white">
                   ➕ Add New Camp / Property
