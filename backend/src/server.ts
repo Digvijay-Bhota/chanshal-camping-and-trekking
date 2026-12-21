@@ -14,7 +14,15 @@ import {
   UpdatePropertyInput,
   setPropertyActive,
 } from "./modules/properties/property.repository"
-import { isPriceBasis } from "./modules/properties/pricing"
+import { isPriceBasis, PRICE_OPTION_MESSAGES } from "./modules/properties/pricing"
+import {
+  findActivePriceOptionsByPropertyIds,
+  findPriceOptionsForAdmin,
+  createPriceOption,
+  updatePriceOption,
+  setPriceOptionActive,
+  deletePriceOption,
+} from "./modules/properties/price-option.repository"
 import crypto from "crypto"
 import {
   createPaymentRecord,
@@ -735,6 +743,7 @@ app.post("/api/users/logout", (_: Request, res: Response) => {
 app.get("/api/camps", async (_: Request, res: Response) => {
   try {
     const properties = await findAllProperties()
+    const optionsByProperty = await findActivePriceOptionsByPropertyIds(properties.map(p => p.id))
 
     const camps = properties.map(property => ({
       id: property.id,
@@ -745,6 +754,9 @@ app.get("/api/camps", async (_: Request, res: Response) => {
       location: property.location,
       rating: property.rating,
       image: property.imageUrl,
+      timings: property.timings,
+      // Active options, ordered by sort_order then id. Empty: the property uses its single price.
+      priceOptions: optionsByProperty.get(property.id) ?? [],
     }))
 
     res.json(camps)
@@ -776,6 +788,8 @@ app.get("/api/camps/:id", async (req: Request, res: Response) => {
       })
     }
 
+    const optionsByProperty = await findActivePriceOptionsByPropertyIds([property.id])
+
     const camp = {
       id: property.id,
       name: property.name,
@@ -784,6 +798,8 @@ app.get("/api/camps/:id", async (req: Request, res: Response) => {
       location: property.location,
       rating: property.rating,
       image: property.imageUrl,
+      timings: property.timings,
+      priceOptions: optionsByProperty.get(property.id) ?? [],
     }
 
     res.json(camp)
@@ -993,6 +1009,9 @@ app.post(
       people,
       guests,
       days,
+      priceOptionId,
+      quantity,
+      // Any total, price or amount in the body is ignored: the server alone prices the stay.
     } = req.body
 
     const propId = Number(campId || propertyId)
@@ -1051,6 +1070,23 @@ app.post(
         .json({ message: "Guests must be a positive integer" })
     }
 
+    // Price option and quantity: shape only here; whether they are required and allowed is
+    // decided by the booking transaction from the property's active options.
+    let priceOptionIdNum: number | null = null
+    if (priceOptionId !== undefined && priceOptionId !== null && priceOptionId !== "") {
+      priceOptionIdNum = Number(priceOptionId)
+      if (!Number.isInteger(priceOptionIdNum) || priceOptionIdNum <= 0) {
+        return res.status(400).json({ message: PRICE_OPTION_MESSAGES.invalidId })
+      }
+    }
+    let quantityNum: number | null = null
+    if (quantity !== undefined && quantity !== null && quantity !== "") {
+      quantityNum = Number(quantity)
+      if (!Number.isInteger(quantityNum) || quantityNum < 1) {
+        return res.status(400).json({ message: PRICE_OPTION_MESSAGES.invalidQuantity })
+      }
+    }
+
     let rawOutStr: string | null = null
     if (checkOut !== undefined && checkOut !== null && String(checkOut).trim() !== "") {
       rawOutStr = String(checkOut).trim().split("T")[0]
@@ -1083,7 +1119,21 @@ app.post(
         checkIn: checkInStr,
         checkOut: checkOutStr,
         guests: guestsNum,
+        priceOptionId: priceOptionIdNum,
+        quantity: quantityNum,
       })
+
+      if (result.status === "price_option_required") {
+        return res.status(400).json({ message: PRICE_OPTION_MESSAGES.required })
+      }
+
+      if (result.status === "price_option_unavailable") {
+        return res.status(400).json({ message: PRICE_OPTION_MESSAGES.unavailable })
+      }
+
+      if (result.status === "price_option_rejected") {
+        return res.status(400).json({ message: result.error })
+      }
 
       if (result.status === "user_not_found") {
         return res.status(404).json({ message: "User not found" })
@@ -1130,6 +1180,8 @@ app.post(
           people: dbBooking.guests,
           days: nights,
           total: dbBooking.totalAmount,
+          priceOptionId: dbBooking.priceOptionId,
+          quantity: dbBooking.quantity,
         },
       })
     } catch (error) {
@@ -1827,6 +1879,178 @@ app.delete(
   }
 )
 
+// Property timings: free text shown to guests (check-in / check-out). null or "" clears it.
+const TIMINGS_MAX_LENGTH = 500
+
+function validateTimings(timings: unknown): string | null {
+  if (timings === undefined || timings === null) return null
+  if (typeof timings !== "string") return "Timings must be a string or null"
+  if (timings.trim().length > TIMINGS_MAX_LENGTH) {
+    return `Timings must be at most ${TIMINGS_MAX_LENGTH} characters`
+  }
+  return null
+}
+
+function normaliseTimings(timings: unknown): string | null | undefined {
+  if (timings === undefined) return undefined
+  if (typeof timings !== "string") return null
+  const trimmed = timings.trim()
+  return trimmed === "" ? null : trimmed
+}
+
+/* =========================
+   ADMIN PRICE OPTIONS
+========================= */
+// Field rules live in modules/properties/pricing.ts (validatePriceOptionFields).
+
+function parsePriceOptionParams(
+  req: Request,
+  res: Response,
+  withOption: boolean,
+): { propertyId: number; optionId: number } | null {
+  const propertyId = Number(req.params.id)
+  if (!Number.isInteger(propertyId) || propertyId <= 0) {
+    res.status(400).json({ message: "Invalid property ID" })
+    return null
+  }
+  if (!withOption) return { propertyId, optionId: 0 }
+  const optionId = Number(req.params.optionId)
+  if (!Number.isInteger(optionId) || optionId <= 0) {
+    res.status(400).json({ message: "Invalid price option ID" })
+    return null
+  }
+  return { propertyId, optionId }
+}
+
+// 🏷️ LIST PRICE OPTIONS OF A PROPERTY (ADMIN) - inactive ones included
+app.get(
+  "/api/admin/properties/:id/price-options",
+  requireAuth,
+  requireAdmin,
+  async (req: Request, res: Response) => {
+    const params = parsePriceOptionParams(req, res, false)
+    if (!params) return
+
+    try {
+      const options = await findPriceOptionsForAdmin(params.propertyId)
+      if (!options) {
+        return res.status(404).json({ message: "Property not found" })
+      }
+      return res.status(200).json(options)
+    } catch (error) {
+      console.error("Failed to fetch price options:", error)
+      return res.status(500).json({ message: "Failed to fetch price options" })
+    }
+  },
+)
+
+// 🏷️ CREATE PRICE OPTION (ADMIN)
+app.post(
+  "/api/admin/properties/:id/price-options",
+  requireAuth,
+  requireAdmin,
+  async (req: Request, res: Response) => {
+    const params = parsePriceOptionParams(req, res, false)
+    if (!params) return
+
+    try {
+      const result = await createPriceOption(params.propertyId, req.body)
+      if (result.status === "invalid") {
+        return res.status(400).json({ message: result.error })
+      }
+      if (result.status !== "success") {
+        return res.status(404).json({ message: "Property not found" })
+      }
+      return res.status(201).json({ message: "Price option created", priceOption: result.option })
+    } catch (error) {
+      console.error("Failed to create price option:", error)
+      return res.status(500).json({ message: "Failed to create price option" })
+    }
+  },
+)
+
+// 🏷️ UPDATE PRICE OPTION (ADMIN) - partial; existing bookings keep their stored total
+app.patch(
+  "/api/admin/properties/:id/price-options/:optionId",
+  requireAuth,
+  requireAdmin,
+  async (req: Request, res: Response) => {
+    const params = parsePriceOptionParams(req, res, true)
+    if (!params) return
+
+    try {
+      const result = await updatePriceOption(params.propertyId, params.optionId, req.body)
+      if (result.status === "invalid") {
+        return res.status(400).json({ message: result.error })
+      }
+      if (result.status !== "success") {
+        return res.status(404).json({ message: "Price option not found" })
+      }
+      return res.status(200).json({ message: "Price option updated", priceOption: result.option })
+    } catch (error) {
+      console.error("Failed to update price option:", error)
+      return res.status(500).json({ message: "Failed to update price option" })
+    }
+  },
+)
+
+// 🏷️ ACTIVATE / DEACTIVATE PRICE OPTION (ADMIN)
+app.patch(
+  "/api/admin/properties/:id/price-options/:optionId/status",
+  requireAuth,
+  requireAdmin,
+  async (req: Request, res: Response) => {
+    const params = parsePriceOptionParams(req, res, true)
+    if (!params) return
+
+    const { isActive } = req.body ?? {}
+    if (typeof isActive !== "boolean") {
+      return res.status(400).json({ message: "isActive must be a boolean" })
+    }
+
+    try {
+      const option = await setPriceOptionActive(params.propertyId, params.optionId, isActive)
+      if (!option) {
+        return res.status(404).json({ message: "Price option not found" })
+      }
+      return res.status(200).json({
+        message: isActive ? "Price option activated" : "Price option deactivated",
+        priceOption: option,
+      })
+    } catch (error) {
+      console.error("Failed to update price option status:", error)
+      return res.status(500).json({ message: "Failed to update price option status" })
+    }
+  },
+)
+
+// 🏷️ DELETE PRICE OPTION (ADMIN) - only when no booking (of any status) uses it
+app.delete(
+  "/api/admin/properties/:id/price-options/:optionId",
+  requireAuth,
+  requireAdmin,
+  async (req: Request, res: Response) => {
+    const params = parsePriceOptionParams(req, res, true)
+    if (!params) return
+
+    try {
+      const outcome = await deletePriceOption(params.propertyId, params.optionId)
+      if (outcome === "not_found") {
+        return res.status(404).json({ message: "Price option not found" })
+      }
+      if (outcome === "has_bookings") {
+        return res.status(409).json({
+          message: "This price option has bookings and cannot be deleted; deactivate it instead",
+        })
+      }
+      return res.status(200).json({ message: "Price option deleted" })
+    } catch (error) {
+      console.error("Failed to delete price option:", error)
+      return res.status(500).json({ message: "Failed to delete price option" })
+    }
+  },
+)
+
 // ➕ CREATE PROPERTY (ADMIN)
 app.post(
   "/api/admin/properties",
@@ -1843,10 +2067,16 @@ app.post(
       rating,
       imageUrl,
       capacity,
+      timings,
     } = req.body
 
     if (!name || typeof name !== "string" || name.trim() === "") {
       return res.status(400).json({ message: "Name is required" })
+    }
+
+    const timingsError = validateTimings(timings)
+    if (timingsError) {
+      return res.status(400).json({ message: timingsError })
     }
 
     if (
@@ -1927,6 +2157,7 @@ app.post(
         rating: rating !== undefined && rating !== null ? rating : undefined,
         imageUrl: typeof imageUrl === "string" ? imageUrl.trim() : null,
         capacity: capacity !== undefined && capacity !== null ? capacity : undefined,
+        timings: normaliseTimings(timings) ?? null,
       })
 
       return res.status(201).json({
@@ -1961,6 +2192,7 @@ app.patch(
       rating,
       imageUrl,
       capacity,
+      timings,
     } = req.body
 
     if (
@@ -1972,7 +2204,8 @@ app.patch(
       priceBasis === undefined &&
       rating === undefined &&
       imageUrl === undefined &&
-      capacity === undefined
+      capacity === undefined &&
+      timings === undefined
     ) {
       return res
         .status(400)
@@ -2073,6 +2306,14 @@ app.patch(
           .json({ message: "Capacity must be a positive number" })
       }
       updatePayload.capacity = capacity
+    }
+
+    if (timings !== undefined) {
+      const timingsError = validateTimings(timings)
+      if (timingsError) {
+        return res.status(400).json({ message: timingsError })
+      }
+      updatePayload.timings = normaliseTimings(timings)
     }
 
     try {
