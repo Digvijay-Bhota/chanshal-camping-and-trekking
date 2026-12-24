@@ -30,22 +30,28 @@ function renderAt(path: string) {
 }
 
 describe("/cancellation-policy", () => {
-  it("states exactly the agreed rules", () => {
+  it("states the agreed rules for other dates and for 24 or 31 December, speaking to the guest", () => {
     renderAt("/cancellation-policy")
     const text = document.body.textContent ?? ""
+    const selfCancel = "You can cancel in My Bookings and the refund goes back to your original payment method."
+    const whatsApp = "Ask on WhatsApp 7626998813; we process it by hand."
+    const rulesUnder = (name: string) =>
+      Array.from(screen.getByRole("heading", { level: 2, name }).parentElement!.querySelectorAll("li"), (li) => li.textContent)
 
     expect(screen.getByRole("heading", { level: 1, name: "Cancellation Policy" })).toBeTruthy()
-    for (const rule of [
-      "7 or more days before check-in: full refund. The guest cancels in My Bookings and the refund goes to the original payment method automatically.",
-      "Stays that include 24 or 31 December: full refund only 15 or more days before check-in.",
-      "3 to 7 days before check-in: 50% refund. Ask on WhatsApp 7626998813; we process it by hand.",
+    expect(rulesUnder("Other dates")).toEqual([
+      `7 or more days before check-in: full refund. ${selfCancel}`,
+      `3 to 7 days before check-in: 50% refund. ${whatsApp}`,
       "Under 3 days, or no-show: no refund.",
-      "Unpaid bookings are released after 30 minutes.",
-      "If the host cancels: full refund.",
-    ]) {
-      expect(text).toContain(rule)
-    }
-    expect(text).not.toMatch(/8 to 14|working days/)
+    ])
+    expect(rulesUnder("Stays that include 24 or 31 December")).toEqual([
+      `15 or more days before check-in: full refund. ${selfCancel}`,
+      `8 to 14 days before check-in: 50% refund. ${whatsApp}`,
+      "Under 8 days, or no-show: no refund.",
+    ])
+    expect(text).toContain("Unpaid bookings are released after 30 minutes.")
+    expect(text).toContain("If the host cancels, you get a full refund.")
+    expect(text).not.toMatch(/the guest|road|weather|change of date|date change|working days/i)
     expect(text).toContain(`Last updated: ${LAST_UPDATED}`)
   })
 
@@ -151,10 +157,13 @@ describe("booking page policy acceptance", () => {
     await waitFor(() => screen.getByRole("button", { name: /Proceed to Payment/ }))
   }
 
-  it("shows a 3-line policy summary with a link to the full policy", async () => {
+  it("shows a 4-line policy summary with a link to the full policy", async () => {
     await renderBooking()
     const summary = screen.getByLabelText("Cancellation policy summary")
-    expect(POLICY_SUMMARY).toHaveLength(3)
+    expect(POLICY_SUMMARY).toHaveLength(4)
+    expect(summary.textContent).toContain(
+      "Stays that include 24 or 31 December: full refund 15 or more days before check-in, 50% at 8 to 14 days (on WhatsApp), no refund under 8 days or for a no-show.",
+    )
     for (const line of POLICY_SUMMARY) {
       expect(summary.textContent).toContain(line)
     }

@@ -19,6 +19,9 @@ export const PARTIAL_REFUND_PERCENT = 50
 
 // Peak dates.
 export const PEAK_FULL_REFUND_MIN_DAYS = 15 // 15 or more days -> 100%
+// Not in the backend: these refunds are handled by hand on WhatsApp.
+export const PEAK_PARTIAL_MIN_DAYS = 8 // 8 to 14 days     -> 50% (WhatsApp)
+// Under PEAK_PARTIAL_MIN_DAYS, or a no-show -> no refund.
 
 // Add other peak dates here only after adding them to backend extraPeakRanges
 export const PEAK_DATES_LABEL = "24 or 31 December"
@@ -56,27 +59,39 @@ export type PolicyPageContent = {
   sections: PolicySection[]
 }
 
-// Short summary shown on the booking page (3 lines).
+// Short summary shown on the booking page (4 lines).
 export const POLICY_SUMMARY: string[] = [
-  `${NORMAL_FULL_REFUND_MIN_DAYS} or more days before check-in: full refund (${PEAK_FULL_REFUND_MIN_DAYS} or more days for stays that include ${PEAK_DATES_LABEL}).`,
-  `${NORMAL_PARTIAL_MIN_DAYS} to ${NORMAL_FULL_REFUND_MIN_DAYS} days: ${PARTIAL_REFUND_PERCENT}% refund, asked on WhatsApp. Under ${NORMAL_PARTIAL_MIN_DAYS} days or no-show: no refund.`,
+  `Other dates: full refund ${NORMAL_FULL_REFUND_MIN_DAYS} or more days before check-in.`,
+  `Other dates, ${NORMAL_PARTIAL_MIN_DAYS} to ${NORMAL_FULL_REFUND_MIN_DAYS} days: ${PARTIAL_REFUND_PERCENT}% refund, asked on WhatsApp. Under ${NORMAL_PARTIAL_MIN_DAYS} days or no-show: no refund.`,
+  `Stays that include ${PEAK_DATES_LABEL}: full refund ${PEAK_FULL_REFUND_MIN_DAYS} or more days before check-in, ${PARTIAL_REFUND_PERCENT}% at ${PEAK_PARTIAL_MIN_DAYS} to ${PEAK_FULL_REFUND_MIN_DAYS - 1} days (on WhatsApp), no refund under ${PEAK_PARTIAL_MIN_DAYS} days or for a no-show.`,
   "If the host cancels: full refund.",
 ]
+
+const SELF_CANCEL = "You can cancel in My Bookings and the refund goes back to your original payment method."
+const ASK_ON_WHATSAPP = `Ask on WhatsApp ${CONTACT_LOCAL_NUMBER}; we process it by hand.`
 
 export const REFUND_POLICY: PolicyPageContent = {
   path: "/cancellation-policy",
   title: "Cancellation Policy",
   documentTitle: `Cancellation Policy | ${BRAND}`,
   intro:
-    "This page explains what you get back if a booking is cancelled. Days are counted before the check-in date, in Indian time (IST).",
+    "This page explains what you get back if your booking is cancelled. Days are counted before the check-in date, in Indian time (IST).",
   sections: [
     {
-      heading: "Refunds",
+      heading: "Other dates",
+      paragraphs: [`For stays that do not include ${PEAK_DATES_LABEL}.`],
       bullets: [
-        `${NORMAL_FULL_REFUND_MIN_DAYS} or more days before check-in: full refund. The guest cancels in My Bookings and the refund goes to the original payment method automatically.`,
-        `Stays that include ${PEAK_DATES_LABEL}: full refund only ${PEAK_FULL_REFUND_MIN_DAYS} or more days before check-in.`,
-        `${NORMAL_PARTIAL_MIN_DAYS} to ${NORMAL_FULL_REFUND_MIN_DAYS} days before check-in: ${PARTIAL_REFUND_PERCENT}% refund. Ask on WhatsApp ${CONTACT_LOCAL_NUMBER}; we process it by hand.`,
+        `${NORMAL_FULL_REFUND_MIN_DAYS} or more days before check-in: full refund. ${SELF_CANCEL}`,
+        `${NORMAL_PARTIAL_MIN_DAYS} to ${NORMAL_FULL_REFUND_MIN_DAYS} days before check-in: ${PARTIAL_REFUND_PERCENT}% refund. ${ASK_ON_WHATSAPP}`,
         `Under ${NORMAL_PARTIAL_MIN_DAYS} days, or no-show: no refund.`,
+      ],
+    },
+    {
+      heading: `Stays that include ${PEAK_DATES_LABEL}`,
+      bullets: [
+        `${PEAK_FULL_REFUND_MIN_DAYS} or more days before check-in: full refund. ${SELF_CANCEL}`,
+        `${PEAK_PARTIAL_MIN_DAYS} to ${PEAK_FULL_REFUND_MIN_DAYS - 1} days before check-in: ${PARTIAL_REFUND_PERCENT}% refund. ${ASK_ON_WHATSAPP}`,
+        `Under ${PEAK_PARTIAL_MIN_DAYS} days, or no-show: no refund.`,
       ],
     },
     {
@@ -85,7 +100,7 @@ export const REFUND_POLICY: PolicyPageContent = {
     },
     {
       heading: "If the host cancels",
-      paragraphs: ["If the host cancels: full refund."],
+      paragraphs: ["If the host cancels, you get a full refund."],
     },
   ],
 }
