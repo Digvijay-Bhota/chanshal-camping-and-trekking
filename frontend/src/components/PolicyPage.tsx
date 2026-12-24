@@ -9,12 +9,13 @@ import { useDocumentMeta } from "../utils/useDocumentMeta"
 import { useDocumentTitle } from "../utils/useDocumentTitle"
 
 const OTHER_PAGES = [
-  { to: "/refund-policy", label: "Refund Policy" },
+  { to: "/cancellation-policy", label: "Cancellation Policy" },
   { to: "/terms", label: "Terms" },
   { to: "/privacy", label: "Privacy" },
+  { to: "/contact", label: "Contact" },
 ]
 
-// Shared layout for /refund-policy, /terms and /privacy. Content comes from config/policy.ts.
+// Shared layout for /cancellation-policy, /terms and /privacy. Content comes from config/policy.ts.
 function PolicyPage({ content }: { content: PolicyPageContent }) {
   const meta = policyMeta(content)
   useDocumentTitle(meta.title)

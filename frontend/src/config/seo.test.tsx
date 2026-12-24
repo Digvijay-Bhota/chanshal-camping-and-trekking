@@ -56,7 +56,7 @@ describe("static pages: per-route tags", () => {
       pages.map((p) => fileFor(p.path)).sort(),
     )
     expect(pages.map((p) => p.path)).toEqual(
-      expect.arrayContaining(["/", "/treks", "/treks/real-trek", "/refund-policy", "/terms", "/privacy"]),
+      expect.arrayContaining(["/", "/treks", "/treks/real-trek", "/cancellation-policy", "/terms", "/privacy", "/contact"]),
     )
     for (const trek of TREKS) expect(pages.map((p) => p.path)).toContain(`/treks/${trek.slug}`)
   })
@@ -97,7 +97,7 @@ describe("static pages: per-route tags", () => {
   it("uses the titles the pages use", () => {
     expect(doc("treks/index.html").title).toBe(TREKS_META.title)
     expect(doc("treks/real-trek/index.html").title).toBe(trekMeta(REAL_TREK).title)
-    expect(doc("refund-policy/index.html").title).toBe(policyMeta(REFUND_POLICY).title)
+    expect(doc("cancellation-policy/index.html").title).toBe(policyMeta(REFUND_POLICY).title)
     expect(doc("index.html").title).toBe(HOME_META.title)
   })
 
@@ -117,7 +117,7 @@ describe("static pages: sample treks", () => {
   })
 
   it("does not mark real treks or other pages noindex", () => {
-    for (const file of ["treks/real-trek/index.html", "index.html", "treks/index.html", "refund-policy/index.html", "terms/index.html", "privacy/index.html"]) {
+    for (const file of ["treks/real-trek/index.html", "index.html", "treks/index.html", "cancellation-policy/index.html", "terms/index.html", "privacy/index.html", "contact/index.html"]) {
       expect(doc(file).head.querySelector('meta[name="robots"]')).toBeNull()
     }
   })
@@ -133,7 +133,7 @@ describe("sitemap", () => {
   it("lists only the real routes (no sample treks, no private pages)", () => {
     const sitemap = build(TREKS).byFile.get("sitemap.xml") ?? ""
     const locs = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1])
-    expect(locs).toEqual([`${SITE}/`, `${SITE}/treks`, `${SITE}/refund-policy`, `${SITE}/terms`, `${SITE}/privacy`])
+    expect(locs).toEqual([`${SITE}/`, `${SITE}/treks`, `${SITE}/cancellation-policy`, `${SITE}/terms`, `${SITE}/privacy`, `${SITE}/contact`])
     expect(sitemap).not.toMatch(/admin|login|booking|account/)
     expect(sitemap).toContain("http://www.sitemaps.org/schemas/sitemap/0.9")
   })
@@ -231,7 +231,7 @@ describe("client-side meta description", () => {
         <Routes>
           <Route path="/treks" element={<Treks />} />
           <Route path="/treks/:slug" element={<TrekDetail />} />
-          <Route path="/refund-policy" element={<RefundPolicy />} />
+          <Route path="/cancellation-policy" element={<RefundPolicy />} />
         </Routes>
       </MemoryRouter>,
     )
@@ -253,7 +253,7 @@ describe("client-side meta description", () => {
     expect(description()).toBe(trekMeta(TREKS[0]).description)
     detail.unmount()
 
-    const policy = renderAt("/refund-policy")
+    const policy = renderAt("/cancellation-policy")
     expect(description()).toBe(policyMeta(REFUND_POLICY).description)
     policy.unmount()
     expect(description()).toBe("original")

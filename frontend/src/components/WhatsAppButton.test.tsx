@@ -37,7 +37,7 @@ describe("floating WhatsApp button", () => {
     expect(link.style.right).toContain("safe-area-inset-right")
   })
 
-  it.each(["/", "/treks", "/treks/churdhar", "/my-bookings", "/refund-policy", "/login"])("shows on %s", (path) => {
+  it.each(["/", "/treks", "/treks/churdhar", "/my-bookings", "/cancellation-policy", "/login"])("shows on %s", (path) => {
     renderAt(path)
     expect(button()).toBeTruthy()
   })

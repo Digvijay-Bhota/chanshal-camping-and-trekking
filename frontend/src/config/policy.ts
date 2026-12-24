@@ -1,6 +1,6 @@
 // Keep the numbers in sync with backend/src/config/cancellation-policy.ts
 //
-// Policy pages (/refund-policy, /terms, /privacy) and the booking-page summary
+// Policy pages (/cancellation-policy, /terms, /privacy) and the booking-page summary
 // are all driven from this file. Edit here only.
 //
 // NOTE: the legal wording below is plain-language draft text. It needs human
@@ -19,24 +19,25 @@ export const PARTIAL_REFUND_PERCENT = 50
 
 // Peak dates.
 export const PEAK_FULL_REFUND_MIN_DAYS = 15 // 15 or more days -> 100%
+// Not in the backend: these refunds are handled by hand on WhatsApp.
 export const PEAK_PARTIAL_MIN_DAYS = 8 // 8 to 14 days     -> 50% (WhatsApp)
-// Under PEAK_PARTIAL_MIN_DAYS -> no refund.
+// Under PEAK_PARTIAL_MIN_DAYS, or a no-show -> no refund.
 
 // Add other peak dates here only after adding them to backend extraPeakRanges
-export const PEAK_DATES_LABEL = "24 Dec and 31 Dec"
+export const PEAK_DATES_LABEL = "24 or 31 December"
 
 // Unpaid pending bookings are released after this many minutes.
 // Keep in sync with UNPAID_BOOKING_EXPIRY_MINUTES in backend/src/modules/bookings/booking.repository.ts
 export const UNPAID_BOOKING_EXPIRY_MINUTES = 30
 
-export const REFUND_WORKING_DAYS = "5 to 7 working days"
-
-export const LAST_UPDATED = "20 December 2026"
+export const LAST_UPDATED = "24 December 2026"
 
 /* ================= CONTACT ================= */
 
 export const CONTACT_WHATSAPP_NUMBER = WHATSAPP_NUMBER
 export const CONTACT_WHATSAPP_URL = `https://wa.me/${WHATSAPP_NUMBER}`
+// The 10 digit number without the country code, as guests dial it in India.
+export const CONTACT_LOCAL_NUMBER = WHATSAPP_NUMBER.slice(2)
 // Display form, e.g. "+91 76269 98813" (assumes a 91 country code + 10 digit number).
 export const CONTACT_WHATSAPP_DISPLAY = `+${WHATSAPP_NUMBER.slice(0, 2)} ${WHATSAPP_NUMBER.slice(2, 7)} ${WHATSAPP_NUMBER.slice(7)}`
 
@@ -58,57 +59,48 @@ export type PolicyPageContent = {
   sections: PolicySection[]
 }
 
-// Short summary shown on the booking page (3 lines).
+// Short summary shown on the booking page (4 lines).
 export const POLICY_SUMMARY: string[] = [
-  `${NORMAL_FULL_REFUND_MIN_DAYS} or more days before check-in: 100% refund (${PEAK_FULL_REFUND_MIN_DAYS} or more days on peak dates).`,
-  `${NORMAL_PARTIAL_MIN_DAYS} to ${NORMAL_FULL_REFUND_MIN_DAYS} days: ${PARTIAL_REFUND_PERCENT}%, arranged on WhatsApp. Under ${NORMAL_PARTIAL_MIN_DAYS} days or a no-show: no refund.`,
-  "Full refund or free date change if we cancel, or if road or weather closes the place.",
+  `Other dates: full refund ${NORMAL_FULL_REFUND_MIN_DAYS} or more days before check-in.`,
+  `Other dates, ${NORMAL_PARTIAL_MIN_DAYS} to ${NORMAL_FULL_REFUND_MIN_DAYS} days: ${PARTIAL_REFUND_PERCENT}% refund, asked on WhatsApp. Under ${NORMAL_PARTIAL_MIN_DAYS} days or no-show: no refund.`,
+  `Stays that include ${PEAK_DATES_LABEL}: full refund ${PEAK_FULL_REFUND_MIN_DAYS} or more days before check-in, ${PARTIAL_REFUND_PERCENT}% at ${PEAK_PARTIAL_MIN_DAYS} to ${PEAK_FULL_REFUND_MIN_DAYS - 1} days (on WhatsApp), no refund under ${PEAK_PARTIAL_MIN_DAYS} days or for a no-show.`,
+  "If the host cancels: full refund.",
 ]
 
+const SELF_CANCEL = "You can cancel in My Bookings and the refund goes back to your original payment method."
+const ASK_ON_WHATSAPP = `Ask on WhatsApp ${CONTACT_LOCAL_NUMBER}; we process it by hand.`
+
 export const REFUND_POLICY: PolicyPageContent = {
-  path: "/refund-policy",
-  title: "Refund & Cancellation Policy",
-  documentTitle: `Refund Policy | ${BRAND}`,
+  path: "/cancellation-policy",
+  title: "Cancellation Policy",
+  documentTitle: `Cancellation Policy | ${BRAND}`,
   intro:
-    "This page explains what you get back if you cancel a booking. Days are counted before the check-in date, in Indian time (IST).",
+    "This page explains what you get back if your booking is cancelled. Days are counted before the check-in date, in Indian time (IST).",
   sections: [
     {
-      heading: "Normal dates",
+      heading: "Other dates",
+      paragraphs: [`For stays that do not include ${PEAK_DATES_LABEL}.`],
       bullets: [
-        `${NORMAL_FULL_REFUND_MIN_DAYS} or more days before check-in: 100% refund.`,
-        `${NORMAL_PARTIAL_MIN_DAYS} to ${NORMAL_FULL_REFUND_MIN_DAYS} days before check-in: ${PARTIAL_REFUND_PERCENT}% refund, arranged on WhatsApp.`,
-        `Under ${NORMAL_PARTIAL_MIN_DAYS} days before check-in, or if you do not turn up (no-show): no refund.`,
+        `${NORMAL_FULL_REFUND_MIN_DAYS} or more days before check-in: full refund. ${SELF_CANCEL}`,
+        `${NORMAL_PARTIAL_MIN_DAYS} to ${NORMAL_FULL_REFUND_MIN_DAYS} days before check-in: ${PARTIAL_REFUND_PERCENT}% refund. ${ASK_ON_WHATSAPP}`,
+        `Under ${NORMAL_PARTIAL_MIN_DAYS} days, or no-show: no refund.`,
       ],
     },
     {
-      heading: "Peak dates",
-      paragraphs: [
-        `Peak dates are ${PEAK_DATES_LABEL}. Longer notice is needed on these dates.`,
-      ],
+      heading: `Stays that include ${PEAK_DATES_LABEL}`,
       bullets: [
-        `${PEAK_FULL_REFUND_MIN_DAYS} or more days before check-in: 100% refund.`,
-        `${PEAK_PARTIAL_MIN_DAYS} to ${PEAK_FULL_REFUND_MIN_DAYS - 1} days before check-in: ${PARTIAL_REFUND_PERCENT}% refund, arranged on WhatsApp.`,
-        `Under ${PEAK_PARTIAL_MIN_DAYS} days before check-in, or a no-show: no refund.`,
+        `${PEAK_FULL_REFUND_MIN_DAYS} or more days before check-in: full refund. ${SELF_CANCEL}`,
+        `${PEAK_PARTIAL_MIN_DAYS} to ${PEAK_FULL_REFUND_MIN_DAYS - 1} days before check-in: ${PARTIAL_REFUND_PERCENT}% refund. ${ASK_ON_WHATSAPP}`,
+        `Under ${PEAK_PARTIAL_MIN_DAYS} days, or no-show: no refund.`,
       ],
     },
     {
-      heading: "If we cancel, or the road or weather closes the place",
-      paragraphs: [
-        "If we cancel your booking, or if a road closure or bad weather means the place cannot be reached or opened, you get a full refund or a free change of date. The choice is yours.",
-      ],
+      heading: "Unpaid bookings",
+      paragraphs: [`Unpaid bookings are released after ${UNPAID_BOOKING_EXPIRY_MINUTES} minutes.`],
     },
     {
-      heading: "How to cancel",
-      paragraphs: [
-        "You can cancel on the website only when a full refund applies. In every other case, please contact us on WhatsApp and we will arrange it with you.",
-        `WhatsApp: ${CONTACT_WHATSAPP_DISPLAY}`,
-      ],
-    },
-    {
-      heading: "How refunds are paid",
-      paragraphs: [
-        `Refunds go back to the original payment method within ${REFUND_WORKING_DAYS}. Your bank may take a little extra time to show it.`,
-      ],
+      heading: "If the host cancels",
+      paragraphs: ["If the host cancels, you get a full refund."],
     },
   ],
 }
@@ -123,20 +115,22 @@ export const TERMS: PolicyPageContent = {
       heading: "Bookings",
       paragraphs: [
         "A booking is confirmed only after your payment is successful. Please check your dates, number of guests and phone number before you pay.",
-        "Availability and prices shown on the website can change until a booking is confirmed.",
+        "You are booking a stay at the host's property.",
+        "Prices are in Indian rupees (INR). Availability and prices shown on the website can change until a booking is confirmed.",
       ],
     },
     {
       heading: "Cancellations and refunds",
       paragraphs: [
-        "Cancellations and refunds follow our Refund & Cancellation Policy. By booking you accept it.",
+        "Cancellations and refunds follow our Cancellation Policy. By booking you accept it.",
       ],
     },
     {
       heading: "Your stay",
       paragraphs: [
+        "Check-in and check-out follow the property's timings.",
         "Mountain places depend on weather and road conditions. Please follow the instructions of our team on site and take care of your own belongings.",
-        "We may ask a guest to leave if they put others at risk or damage the property.",
+        "We may refuse unsafe or abusive guests, and ask a guest to leave if they put others at risk or damage the property.",
       ],
     },
     {
@@ -176,14 +170,19 @@ export const PRIVACY: PolicyPageContent = {
     {
       heading: "How we use it",
       paragraphs: [
-        "We use this information to create and manage your account, confirm and look after your bookings, and contact you about them.",
+        "We collect your name, email, phone number and booking details only to run bookings: to manage your account, confirm your bookings and contact you about them.",
+        "We do not sell your data.",
       ],
     },
     {
       heading: "Payments",
       paragraphs: [
-        "Payments are processed by Razorpay. We never see or store your card details.",
+        "Payments are handled by Razorpay. We never see or store your card details.",
       ],
+    },
+    {
+      heading: "Deleting your data",
+      paragraphs: [`To ask us to delete your data, message us on WhatsApp: ${CONTACT_WHATSAPP_DISPLAY}`],
     },
     {
       heading: "Contact us",

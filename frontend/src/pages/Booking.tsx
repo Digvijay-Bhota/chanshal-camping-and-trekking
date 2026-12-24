@@ -703,11 +703,11 @@ function Booking() {
                 ))}
               </ul>
               <Link
-                to="/refund-policy"
+                to="/cancellation-policy"
                 target="_blank"
                 className="mt-2 inline-block font-semibold text-green-700 hover:underline dark:text-green-400"
               >
-                Read the full refund policy
+                Read the full cancellation policy
               </Link>
             </section>
 
@@ -725,7 +725,7 @@ function Booking() {
                   Terms
                 </Link>{" "}
                 and the{" "}
-                <Link to="/refund-policy" target="_blank" className="font-semibold text-green-700 underline dark:text-green-400">
+                <Link to="/cancellation-policy" target="_blank" className="font-semibold text-green-700 underline dark:text-green-400">
                   Cancellation Policy
                 </Link>
               </span>

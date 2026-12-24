@@ -617,7 +617,7 @@ describe("Home treks teaser and booking steps", () => {
     expect(within(section).getAllByRole("listitem")).toHaveLength(3)
     expect(
       within(section).getByRole("link", { name: /cancellation and refund policy/i }).getAttribute("href"),
-    ).toBe("/refund-policy")
+    ).toBe("/cancellation-policy")
   })
 })
 
