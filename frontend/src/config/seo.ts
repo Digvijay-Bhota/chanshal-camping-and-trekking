@@ -57,6 +57,11 @@ export function policyMeta(content: Pick<PolicyPageContent, "documentTitle" | "i
   }
 }
 
+export const CONTACT_META: PageMeta = {
+  title: `Contact | ${SITE_NAME}`,
+  description: `Contact ${SITE_NAME} on WhatsApp or Instagram.`,
+}
+
 /* ================= SHARE IMAGE ================= */
 
 // One 1200x630 photo used for link previews on every page. `path` is a file in frontend/public;
@@ -111,5 +116,6 @@ export function getPublicPages(
       ],
     })),
     ...policies.map((policy): PublicPage => ({ path: policy.path, ...policyMeta(policy), noindex: false })),
+    { path: "/contact", ...CONTACT_META, noindex: false },
   ]
 }

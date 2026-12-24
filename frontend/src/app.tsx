@@ -1,4 +1,4 @@
-import { Routes, Route, useLocation } from "react-router-dom"
+import { Routes, Route, Navigate, useLocation } from "react-router-dom"
 import { AnimatePresence } from "framer-motion"
 import { useEffect } from "react"
 
@@ -22,6 +22,7 @@ import PaymentSuccess from "./pages/PaymentSuccess"
 import RefundPolicy from "./pages/RefundPolicy"
 import Terms from "./pages/Terms"
 import Privacy from "./pages/Privacy"
+import Contact from "./pages/Contact"
 
 /* ================= SCROLL TO TOP ================= */
 
@@ -158,7 +159,7 @@ function App() {
 
           {/* 📜 POLICIES */}
           <Route
-            path="/refund-policy"
+            path="/cancellation-policy"
             element={
               <PageWrapper>
                 <RefundPolicy />
@@ -181,6 +182,17 @@ function App() {
               </PageWrapper>
             }
           />
+
+          <Route
+            path="/contact"
+            element={
+              <PageWrapper>
+                <Contact />
+              </PageWrapper>
+            }
+          />
+          {/* Old address of the cancellation policy. */}
+          <Route path="/refund-policy" element={<Navigate to="/cancellation-policy" replace />} />
 
           {/* ❌ 404 */}
           <Route

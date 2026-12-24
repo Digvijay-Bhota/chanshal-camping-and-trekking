@@ -1,4 +1,11 @@
 {
+  "redirects": [
+    {
+      "source": "/refund-policy",
+      "destination": "/cancellation-policy",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/(.*)",
