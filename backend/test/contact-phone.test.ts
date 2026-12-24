@@ -10,7 +10,9 @@ import { signAuthToken } from "../src/modules/auth/auth.util"
 
 const runTag = Date.now().toString(36).slice(-6)
 let counter = 0
-const nextPhone = () => `c${runTag}${String(++counter).padStart(4, "0")}` // UNIQUE, max 20 chars
+// Booking phones must be digits; the leading 00 keeps them obviously fake, the next digit is per file.
+const phoneTag = String(Date.now()).slice(-8)
+const nextPhone = () => `003${phoneTag}${String(++counter).padStart(4, "0")}` // UNIQUE, max 20 chars
 
 let server: Server
 let baseUrl: string

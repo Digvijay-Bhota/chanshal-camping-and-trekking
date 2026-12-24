@@ -11,6 +11,8 @@ import { signAuthToken } from "../src/modules/auth/auth.util"
 const PRICE = 1000
 const GUESTS = 2
 const runTag = Date.now().toString(36).slice(-6)
+// Booking phones must be digits; the leading 00 keeps them obviously fake, the next digit is per file.
+const phoneTag = String(Date.now()).slice(-8)
 
 let server: Server
 let baseUrl: string
@@ -39,7 +41,7 @@ async function dbBooking(checkIn: string) {
 }
 
 beforeAll(async () => {
-  phone = `r${runTag}0001`
+  phone = `001${phoneTag}0001`
   const u = await pool.query(`INSERT INTO users (name, phone) VALUES ($1, $2) RETURNING id`, [`Route Test ${phone}`, phone])
   userId = Number(u.rows[0].id)
   const p = await pool.query(
