@@ -372,7 +372,8 @@ function Booking() {
         prefill: {
           name: form.name,
           email: user.email || "",
-          contact: form.phone,
+          // The server's copy has spaces, dashes and brackets removed.
+          contact: bookingData.booking.phone || form.phone,
         },
         notes: {
           bookingId: String(newBookingId),

@@ -1,4 +1,5 @@
-// POST /api/bookings refuses a phone that is not 10 to 15 digits with an optional leading +.
+// POST /api/bookings removes spaces, dashes, dots and brackets from the phone, then requires
+// 10 to 15 digits with an optional leading +.
 // Separate file so it gets its own rate limiter. Runs against the local test Postgres.
 process.env.VERCEL = "1" // keep server.ts from listening / validating the production env
 process.env.JWT_SECRET = "test-jwt-secret"
@@ -8,7 +9,7 @@ import type { Server } from "http"
 import { pool } from "../src/db"
 import { signAuthToken } from "../src/modules/auth/auth.util"
 
-const PHONE_ERROR = "Contact phone must be 10 to 15 digits with an optional leading +"
+const PHONE_ERROR = "Phone number must be 10 to 15 digits. A leading + is fine."
 const runTag = Date.now().toString(36).slice(-6)
 
 let server: Server
@@ -54,15 +55,15 @@ afterAll(async () => {
   await pool.end()
 })
 
-// Placeholder numbers only (leading zeros): never a real phone number in tests.
+// Dummy numbers only: never a real phone number in tests. The limiter allows 10 requests here.
 describe("POST /api/bookings phone format", () => {
   it.each([
-    ["too short (9 digits)", "000000000"],
-    ["too long (16 digits)", "0000000000000000"],
-    ["letters", "00000abcde"],
-    ["spaces inside", "00000 00000"],
-    ["dashes inside", "00000-00000"],
-    ["a + that is not leading", "00000+00000"],
+    ["letters", "98765abcde"],
+    ["9 digits", "987654321"],
+    ["9 digits spread with separators", "(98765) 43-21"],
+    ["16 digits", "0000000000000000"],
+    ["a + that is not leading", "98765+43210"],
+    ["separators only", "() - ."],
   ])("refuses %s with 400 and saves nothing", async (_label, phone) => {
     const res = await book(phone, "2035-01-01")
     expect(res.status).toBe(400)
@@ -71,11 +72,19 @@ describe("POST /api/bookings phone format", () => {
   })
 
   it.each([
-    ["10 digits", "0000000000", "2035-02-01"],
-    ["a leading + and 15 digits", "+000000000000000", "2035-03-01"],
-  ])("accepts %s", async (_label, phone, checkIn) => {
-    const res = await book(`  ${phone}  `, checkIn)
+    ["98765 43210", "9876543210", "2035-02-01"],
+    ["+91-98765-43210", "+919876543210", "2035-03-01"],
+    ["(98765) 43210", "9876543210", "2035-04-01"],
+    [" [+91] 98765.43210 ", "+919876543210", "2035-05-01"],
+  ])("accepts %j and stores %s", async (typed, cleaned, checkIn) => {
+    const res = await book(typed, checkIn)
     expect(res.status).toBe(201)
-    expect((await res.json()).booking.phone).toBe(phone)
+    expect((await res.json()).booking.phone).toBe(cleaned)
+
+    const stored = await pool.query(
+      `SELECT contact_phone FROM bookings WHERE property_id = $1 AND check_in = $2`,
+      [propertyId, checkIn],
+    )
+    expect(stored.rows).toEqual([{ contact_phone: cleaned }])
   })
 })

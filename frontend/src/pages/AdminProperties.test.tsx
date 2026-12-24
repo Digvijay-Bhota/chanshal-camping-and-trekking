@@ -264,6 +264,29 @@ describe("admin property forms: Capacity", () => {
 })
 
 // jsdom does no layout, so these check the classes that cap the height and allow scrolling.
+describe("admin property forms: Rating on create", () => {
+  async function createWith(rating: string | null) {
+    const api = mockApi([])
+    const form = await openAdd()
+    const field = within(form).getByLabelText("Rating (0 to 5, optional)") as HTMLInputElement
+    expect(field.value).toBe("")
+    type(within(form).getByPlaceholderText("e.g. Chanshal Meadow Camp"), "New Camp")
+    type(within(form).getByPlaceholderText("e.g. Chanshal Valley"), "Test Location")
+    if (rating !== null) type(field, rating)
+    fireEvent.click(within(form).getByRole("button", { name: "Create Property" }))
+    await waitFor(() => expect(api.writes()).toHaveLength(1))
+    return api.writes()[0].body!
+  }
+
+  it("sends no rating when the admin enters none", async () => {
+    expect(await createWith(null)).not.toHaveProperty("rating")
+  })
+
+  it("sends the rating the admin enters", async () => {
+    expect(await createWith("3.5")).toMatchObject({ rating: 3.5 })
+  })
+})
+
 describe("admin property modals: scrolling on short screens", () => {
   it.each([
     ["Add", openAdd, "Create Property"],

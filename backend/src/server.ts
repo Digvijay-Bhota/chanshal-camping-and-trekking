@@ -1072,11 +1072,13 @@ app.get("/api/properties/:id/availability", async (req: Request, res: Response) 
    BOOKINGS
 ========================= */
 
-// Phone rule for a property's contact number and for the number given with a booking: digits
-// with an optional leading +, 10 to 15 digits. Only surrounding whitespace is trimmed; spaces,
-// dashes or brackets inside are refused.
+// Phone rule: 10 to 15 digits with an optional leading +. A property's contact number is strict:
+// only surrounding whitespace is trimmed. A booking phone may also be typed with spaces, dashes,
+// dots or brackets, which are removed first; only the cleaned number is stored and returned.
 const CONTACT_PHONE_PATTERN = /^\+?\d{10,15}$/
 const CONTACT_PHONE_ERROR = "Contact phone must be 10 to 15 digits with an optional leading +"
+const BOOKING_PHONE_SEPARATORS = /[\s\p{Pd}.()\[\]]/gu
+const BOOKING_PHONE_ERROR = "Phone number must be 10 to 15 digits. A leading + is fine."
 
 // 🧾 CREATE BOOKING
 app.post(
@@ -1119,8 +1121,9 @@ app.post(
     if (!phone || typeof phone !== "string" || phone.trim() === "") {
       return res.status(400).json({ message: "Missing required fields" })
     }
-    if (!CONTACT_PHONE_PATTERN.test(phone.trim())) {
-      return res.status(400).json({ message: CONTACT_PHONE_ERROR })
+    const bookingPhone = phone.replace(BOOKING_PHONE_SEPARATORS, "")
+    if (!CONTACT_PHONE_PATTERN.test(bookingPhone)) {
+      return res.status(400).json({ message: BOOKING_PHONE_ERROR })
     }
 
     const checkInInput = checkIn || date
@@ -1211,7 +1214,7 @@ app.post(
       const result = await createBookingTransaction({
         userId,
         propertyId: propId,
-        phone,
+        phone: bookingPhone,
         checkIn: checkInStr,
         checkOut: checkOutStr,
         guests: guestsNum,
@@ -1271,7 +1274,7 @@ app.post(
           id: dbBooking.id,
           campId: dbBooking.propertyId,
           name: name.trim(),
-          phone: phone.trim(),
+          phone: bookingPhone,
           date: dbBooking.checkIn,
           people: dbBooking.guests,
           days: nights,

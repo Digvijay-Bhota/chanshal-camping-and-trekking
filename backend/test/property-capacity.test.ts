@@ -1,4 +1,5 @@
-// Admin create and edit accept a capacity only as a whole number from 1 to 1000.
+// Admin create and edit accept a capacity only as a whole number from 1 to 1000, and a property
+// created without a rating gets none.
 // Runs against the local test Postgres (see test/setup-env.ts).
 process.env.VERCEL = "1" // keep server.ts from listening / validating the production env
 process.env.JWT_SECRET = "test-jwt-secret"
@@ -84,6 +85,14 @@ describe("POST /api/admin/properties capacity", () => {
       expect((await create(extra)).status).toBe(201)
     }
     expect(await storedCapacities()).toEqual([1, 1000, 10])
+  })
+})
+
+describe("POST /api/admin/properties rating", () => {
+  it("stores 0 (no rating) when none is sent", async () => {
+    const res = await create({})
+    expect(res.status).toBe(201)
+    expect((await res.json()).property.rating).toBe(0)
   })
 })
 
