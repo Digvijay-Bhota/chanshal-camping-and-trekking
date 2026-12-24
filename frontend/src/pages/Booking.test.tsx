@@ -459,3 +459,42 @@ describe("Booking: Name and Phone prefill when the user loads after the page", (
     expect(phoneInput().value).toBe("")
   })
 })
+
+describe("Booking: test mode notice", () => {
+  const NOTICE = "Test mode: no real money is charged."
+
+  /** Renders the page with the given health answer, after that answer has been handled. */
+  async function renderWithHealth(health: () => Promise<unknown>) {
+    mockApi(BASE_CAMP)
+    const campFetch = globalThis.fetch
+    const healthFetch = vi.fn(health)
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+      url.endsWith("/api/health/db") ? healthFetch() : campFetch(url, init),
+    )
+    await renderBooking()
+    await waitFor(() => expect(healthFetch).toHaveBeenCalled())
+    await new Promise(resolve => setTimeout(resolve, 0))
+  }
+
+  const answer = (body: unknown, ok = true) => async () => ({ ok, json: async () => body })
+
+  it("shows the notice next to the pay button in test mode", async () => {
+    await renderWithHealth(answer({ status: "ok", paymentMode: "test" }))
+
+    const notice = await screen.findByText(NOTICE)
+    expect(notice.nextElementSibling).toBe(screen.getByRole("button", { name: /Proceed to Payment/ }))
+  })
+
+  it.each([
+    ["the mode is live", answer({ paymentMode: "live" })],
+    ["payments are unconfigured", answer({ paymentMode: "unconfigured" })],
+    ["the field is missing", answer({ status: "ok" })],
+    ["the health route fails", answer({ paymentMode: "test" }, false)],
+    ["the request itself fails", async () => Promise.reject(new Error("offline"))],
+  ])("shows nothing when %s", async (_name, health) => {
+    await renderWithHealth(health)
+
+    expect(screen.queryByText(NOTICE)).toBeNull()
+    expect(screen.getByRole("button", { name: /Proceed to Payment/ })).toBeTruthy()
+  })
+})
