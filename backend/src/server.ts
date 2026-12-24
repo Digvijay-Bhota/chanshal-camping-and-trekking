@@ -1079,6 +1079,14 @@ app.get("/api/properties/:id/availability", async (req: Request, res: Response) 
    BOOKINGS
 ========================= */
 
+// Phone rule: 10 to 15 digits with an optional leading +. A property's contact number is strict:
+// only surrounding whitespace is trimmed. A booking phone may also be typed with spaces, dashes,
+// dots or brackets, which are removed first; only the cleaned number is stored and returned.
+const CONTACT_PHONE_PATTERN = /^\+?\d{10,15}$/
+const CONTACT_PHONE_ERROR = "Contact phone must be 10 to 15 digits with an optional leading +"
+const BOOKING_PHONE_SEPARATORS = /[\s\p{Pd}.()\[\]]/gu
+const BOOKING_PHONE_ERROR = "Phone number must be 10 to 15 digits. A leading + is fine."
+
 // 🧾 CREATE BOOKING
 app.post(
   "/api/bookings",
@@ -1119,6 +1127,10 @@ app.post(
 
     if (!phone || typeof phone !== "string" || phone.trim() === "") {
       return res.status(400).json({ message: "Missing required fields" })
+    }
+    const bookingPhone = phone.replace(BOOKING_PHONE_SEPARATORS, "")
+    if (!CONTACT_PHONE_PATTERN.test(bookingPhone)) {
+      return res.status(400).json({ message: BOOKING_PHONE_ERROR })
     }
 
     const checkInInput = checkIn || date
@@ -1209,7 +1221,7 @@ app.post(
       const result = await createBookingTransaction({
         userId,
         propertyId: propId,
-        phone,
+        phone: bookingPhone,
         checkIn: checkInStr,
         checkOut: checkOutStr,
         guests: guestsNum,
@@ -1269,7 +1281,7 @@ app.post(
           id: dbBooking.id,
           campId: dbBooking.propertyId,
           name: name.trim(),
-          phone: phone.trim(),
+          phone: bookingPhone,
           date: dbBooking.checkIn,
           people: dbBooking.guests,
           days: nights,
@@ -1994,11 +2006,7 @@ function normaliseTimings(timings: unknown): string | null | undefined {
   return trimmed === "" ? null : trimmed
 }
 
-// Property contact phone: digits with an optional leading +, 10 to 15 digits. null or "" clears
-// it. Only surrounding whitespace is trimmed; spaces, dashes or brackets inside are refused.
-const CONTACT_PHONE_PATTERN = /^\+?\d{10,15}$/
-const CONTACT_PHONE_ERROR = "Contact phone must be 10 to 15 digits with an optional leading +"
-
+// null or "" clears a property's contact phone.
 type ContactPhoneResult = { ok: true; value: string | null | undefined } | { ok: false }
 
 function parseContactPhone(contactPhone: unknown): ContactPhoneResult {
@@ -2163,6 +2171,20 @@ app.delete(
   },
 )
 
+// Same rule as the admin form (frontend CapacityField): a whole number from 1 to 1000.
+const CAPACITY_MIN = 1
+const CAPACITY_MAX = 1000
+const CAPACITY_ERROR = `Capacity must be a whole number from ${CAPACITY_MIN} to ${CAPACITY_MAX}`
+
+function isValidCapacity(capacity: unknown): capacity is number {
+  return (
+    typeof capacity === "number" &&
+    Number.isInteger(capacity) &&
+    capacity >= CAPACITY_MIN &&
+    capacity <= CAPACITY_MAX
+  )
+}
+
 // ➕ CREATE PROPERTY (ADMIN)
 app.post(
   "/api/admin/properties",
@@ -2237,14 +2259,8 @@ app.post(
         .json({ message: "Rating must be a number between 0 and 5" })
     }
 
-    if (
-      capacity !== undefined &&
-      capacity !== null &&
-      (typeof capacity !== "number" || isNaN(capacity) || capacity <= 0)
-    ) {
-      return res
-        .status(400)
-        .json({ message: "Capacity must be a positive number" })
+    if (capacity !== undefined && capacity !== null && !isValidCapacity(capacity)) {
+      return res.status(400).json({ message: CAPACITY_ERROR })
     }
 
     if (
@@ -2417,14 +2433,8 @@ app.patch(
     }
 
     if (capacity !== undefined) {
-      if (
-        typeof capacity !== "number" ||
-        isNaN(capacity) ||
-        capacity <= 0
-      ) {
-        return res
-          .status(400)
-          .json({ message: "Capacity must be a positive number" })
+      if (!isValidCapacity(capacity)) {
+        return res.status(400).json({ message: CAPACITY_ERROR })
       }
       updatePayload.capacity = capacity
     }

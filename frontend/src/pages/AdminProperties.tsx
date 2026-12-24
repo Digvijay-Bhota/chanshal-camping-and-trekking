@@ -49,7 +49,7 @@ function AdminProperties() {
     location: "",
     pricePerNight: 1000,
     priceBasis: "per_person" as PriceBasis,
-    rating: 4.5,
+    rating: "",
     imageUrl: "",
     timings: "",
     contactPhone: "",
@@ -64,7 +64,7 @@ function AdminProperties() {
     location: "",
     pricePerNight: 1000,
     priceBasis: "per_person" as PriceBasis,
-    rating: 4.5,
+    rating: 0,
     imageUrl: "",
     timings: "",
     contactPhone: "",
@@ -116,7 +116,8 @@ function AdminProperties() {
       return
     }
 
-    if (addForm.rating < 0 || addForm.rating > 5) {
+    const addRating = addForm.rating.trim()
+    if (addRating && (Number(addRating) < 0 || Number(addRating) > 5)) {
       toast.error("Rating must be between 0 and 5")
       return
     }
@@ -143,7 +144,8 @@ function AdminProperties() {
           location: addForm.location.trim(),
           pricePerNight: Number(addForm.pricePerNight),
           priceBasis: addForm.priceBasis,
-          rating: Number(addForm.rating),
+          // No rating unless the admin enters one.
+          ...(addRating ? { rating: Number(addRating) } : {}),
           imageUrl: addForm.imageUrl.trim() || null,
           capacity: Number(addForm.capacity.trim()),
           timings: emptyToNull(addForm.timings),
@@ -163,7 +165,7 @@ function AdminProperties() {
           location: "",
           pricePerNight: 1000,
           priceBasis: "per_person" as PriceBasis,
-          rating: 4.5,
+          rating: "",
           imageUrl: "",
           timings: "",
           contactPhone: "",
@@ -553,16 +555,17 @@ function AdminProperties() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1">
-                      Rating (0 to 5)
+                    <label htmlFor="add-rating" className="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1">
+                      Rating (0 to 5, optional)
                     </label>
                     <input
+                      id="add-rating"
                       type="number"
                       step="0.1"
                       min="0"
                       max="5"
                       value={addForm.rating}
-                      onChange={e => setAddForm({ ...addForm, rating: Number(e.target.value) })}
+                      onChange={e => setAddForm({ ...addForm, rating: e.target.value })}
                       className="w-full p-2.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:border-green-500"
                     />
                   </div>

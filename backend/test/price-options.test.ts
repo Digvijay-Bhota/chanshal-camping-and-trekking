@@ -24,6 +24,8 @@ const LEGACY_PRICE = 1000
 const PERSON_PRICE = 1500
 const TENT_PRICE = 4000
 const runTag = Date.now().toString(36).slice(-6)
+// Booking phones must be digits; the leading 00 keeps them obviously fake, the next digit is per file.
+const phoneTag = String(Date.now()).slice(-8)
 
 let server: Server
 let baseUrl: string
@@ -35,7 +37,7 @@ const createdUserIds: number[] = []
 const createdPropertyIds: number[] = []
 
 async function createUser(role?: string): Promise<{ id: number; phone: string }> {
-  const phone = `po${runTag}${String(++phoneCounter).padStart(4, "0")}`
+  const phone = `004${phoneTag}${String(++phoneCounter).padStart(4, "0")}`
   const res = await pool.query(
     role
       ? `INSERT INTO users (name, phone, role) VALUES ($1, $2, $3) RETURNING id`

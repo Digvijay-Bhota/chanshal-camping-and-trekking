@@ -460,6 +460,45 @@ describe("Booking: Name and Phone prefill when the user loads after the page", (
   })
 })
 
+describe("Booking: phone passed to the payment window", () => {
+  it("uses the cleaned number the server returns, not the typed one", async () => {
+    const opened: { prefill?: { contact?: string } }[] = []
+    vi.stubGlobal(
+      "Razorpay",
+      class {
+        constructor(options: { prefill?: { contact?: string } }) {
+          opened.push(options)
+        }
+        on() {}
+        open() {}
+      },
+    )
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.includes("/availability")) {
+          return { ok: true, json: async () => ({ available: true, availableCapacity: 12, capacity: 12 }) }
+        }
+        if (init?.method === "POST" && url.endsWith("/api/bookings")) {
+          return { ok: true, status: 201, json: async () => ({ booking: { id: 99, phone: "9876543210" } }) }
+        }
+        if (url.includes("/api/payments/create-order")) {
+          return { ok: true, json: async () => ({ keyId: "k", amount: 1, currency: "INR", orderId: "o" }) }
+        }
+        return { ok: true, json: async () => BASE_CAMP }
+      }),
+    )
+    await renderBooking()
+    await chooseDate()
+    type(screen.getByLabelText(/Phone Number/), "98765 43210")
+    fireEvent.click(screen.getByRole("checkbox"))
+    fireEvent.click(screen.getByRole("button", { name: /Pay/ }))
+
+    await waitFor(() => expect(opened).toHaveLength(1))
+    expect(opened[0].prefill?.contact).toBe("9876543210")
+  })
+})
+
 describe("Booking: test mode notice", () => {
   const NOTICE = "Test mode: no real money is charged."
 
