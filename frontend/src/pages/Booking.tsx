@@ -118,6 +118,7 @@ function Booking() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [acceptedPolicy, setAcceptedPolicy] = useState(false)
+  const [testMode, setTestMode] = useState(false)
 
   const [checkingAvailability, setCheckingAvailability] = useState(false)
   const [availability, setAvailability] = useState<{
@@ -164,6 +165,14 @@ function Booking() {
       .catch(() => toast.error("Failed to load camp"))
       .finally(() => setLoading(false))
   }, [id])
+
+  // Says so only when the server reports test payments; a failed check shows nothing.
+  useEffect(() => {
+    fetch(`${API}/api/health/db`)
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => setTestMode(data?.paymentMode === "test"))
+      .catch(() => {})
+  }, [])
 
   // 🔍 CHECK AVAILABILITY
   useEffect(() => {
@@ -728,6 +737,16 @@ function Booking() {
                 {selectedOption ? formatRupees(total) : `₹ ${total}`}
               </span>
             </div>
+
+            {testMode && (
+              <p
+                role="note"
+                className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-2 text-center text-sm font-semibold text-amber-900
+                           dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200"
+              >
+                Test mode: no real money is charged.
+              </p>
+            )}
 
             <button
               onClick={handleSubmit}

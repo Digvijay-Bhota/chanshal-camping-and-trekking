@@ -5,6 +5,7 @@ import rateLimit from "express-rate-limit"
 import { pool } from "./db"
 import { logInfo, logError, LogContext } from "./logger"
 import { executeGatewayRefund, getRazorpayInstance } from "./modules/payments/gateway-refund"
+import { assertLiveWebhookSecret, getPaymentMode } from "./modules/payments/payment-mode"
 import {
   findAllProperties,
   findPropertyById,
@@ -80,6 +81,10 @@ import {
   createPropertyAvailabilityBlock,
   deletePropertyAvailabilityBlock,
 } from "./modules/availability/availability.repository"
+
+// Checked before anything is set up, in every production runtime (listener or serverless).
+assertLiveWebhookSecret()
+logInfo("Payment mode", { paymentMode: getPaymentMode() })
 
 const app = express()
 
@@ -524,6 +529,7 @@ app.get("/api/health/db", async (_: Request, res: Response) => {
       status: "ok",
       database: "connected",
       time: result.rows[0].now,
+      paymentMode: getPaymentMode(),
     })
   } catch (error) {
     console.error("Database health check failed:", error)
@@ -531,6 +537,7 @@ app.get("/api/health/db", async (_: Request, res: Response) => {
     res.status(500).json({
       status: "error",
       database: "disconnected",
+      paymentMode: getPaymentMode(),
     })
   }
 })
