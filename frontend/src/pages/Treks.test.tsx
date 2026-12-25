@@ -198,18 +198,20 @@ describe("/treks/:slug detail", () => {
     )
   })
 
-  it.each(THIN)("%s shows only the intro, gallery and enquiry", (slug) => {
+  it.each(THIN)("%s has facts, intro, gallery and the access notice, with no plan, gear or stay", (slug) => {
     renderAt(`/treks/${slug}`)
     const trek = trekOf(slug)
 
     expect(screen.getByText(trek.intro[0])).toBeTruthy()
     expect(
-      screen.getByText("For experienced trekkers only, with local guides and the permission of local people."),
+      screen.getByText(
+        "Access to this lake changes from season to season, and the route from the Kwar side is not open at present. Most visitors are local trekkers. Please ask us before you travel, and do not attempt this trek without a local guide.",
+      ),
     ).toBeTruthy()
-    expect(sectionHeadings()).toEqual(["Interested? Enquire on WhatsApp"])
+    expect(sectionHeadings()).toEqual(["Best time", "Interested? Enquire on WhatsApp"])
+    expect(screen.getByText(trek.bestSeason!)).toBeTruthy()
     expect(screen.queryByRole("region", { name: `${trek.name} photo gallery` }) !== null).toBe(Boolean(trek.photos))
     expect(screen.queryAllByRole("listitem")).toHaveLength(trek.photos?.length ?? 0)
-    expect(document.querySelector("dl")).toBeNull()
     expect(fetch).not.toHaveBeenCalled()
   })
 
@@ -247,7 +249,13 @@ describe("/treks/:slug detail", () => {
   })
 
   it("does not add that line to a complete itinerary", () => {
-    renderAt("/treks/churdhar")
+    const complete: Trek = { slug: "done", name: "Done", intro: ["Intro."], itinerary: [{ day: 1, title: "Up and back" }] }
+    render(
+      <MemoryRouter>
+        <TrekDetailView trek={complete} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText("Day 1: Up and back")).toBeTruthy()
     expect(screen.queryByText(/full day plan/)).toBeNull()
   })
 
@@ -258,6 +266,63 @@ describe("/treks/:slug detail", () => {
     expect(screen.getByRole("link", { name: "Back to all treks" }).getAttribute("href")).toBe("/treks")
     expect(screen.queryByRole("link", { name: "Enquire on WhatsApp" })).toBeNull()
     expect(document.title).toMatch(/not found/i)
+  })
+})
+
+describe("owner-confirmed facts", () => {
+  const pageText = (slug: string) => {
+    renderAt(`/treks/${slug}`)
+    return document.body.textContent!
+  }
+  const quickFacts = () =>
+    Object.fromEntries([...document.querySelectorAll("dt")].map((dt) => [dt.textContent, dt.nextSibling!.textContent]))
+
+  it("starts Churdhar at Sarain only", () => {
+    const text = pageText("churdhar")
+    expect(text).not.toMatch(/nohradhar|32 km|jam nallah/i)
+    expect(quickFacts().Distance).toBe(
+      "About 8 km one way from Sarain (about 16 km round trip). From the road head it is about 6 to 6.5 km one way.",
+    )
+    expect(text).toContain("Sirmaur district; the owner's route starts at Sarain village (Chaupal, Shimla district)")
+    expect(text).toContain(
+      "Reach Sarain (Bijat Maharaj temple) and walk up through deodar forest toward the Shirgul temple area.",
+    )
+    expect(text).toContain("Day 2: Summit and back")
+    expect(text).toContain("The full day plan is fixed with your guide when you enquire.")
+  })
+
+  it("makes no winter trek claim for Chanshal Pass", () => {
+    const text = pageText("chanshal-pass")
+    expect(text).not.toMatch(/winter treks/i)
+    expect(text).toContain("The pass road is open about May to November and snowed in otherwise.")
+  })
+
+  it("starts Rupin Pass at Jiskun", () => {
+    const text = pageText("rupin-pass")
+    expect(text).toContain("Jiskun (Himachal) to Sangla (Kinnaur)")
+    expect(text).toContain("starts at Jiskun")
+    expect(text).toContain("Day 1: Shimla to Jiskun by road")
+  })
+
+  it("shows the Bharadsar Lake facts, without a slope figure or a starting village", () => {
+    const text = pageText("bharadsar-lake")
+    expect(quickFacts()).toEqual({
+      Difficulty: "Difficult",
+      Duration: "About 7 days round trip (allow at least a week)",
+      "Max altitude": "About 4,300 m",
+    })
+    expect(text).toContain("Summer. Not possible in winter snow or in the monsoon.")
+    expect(text).toContain("Dodra-Kwar")
+    expect(text).toContain("Bisting Top")
+    expect(text).not.toMatch(/°|degrees|village/i)
+  })
+
+  it("shows the Kanasar Lake facts, without a start point", () => {
+    const text = pageText("kanasar-lake")
+    expect(quickFacts()).toEqual({ Difficulty: "Difficult", "Max altitude": "About 4,400 to 4,600 m (guides differ)" })
+    expect(text).toContain("May to June and September to October")
+    expect(text).toContain("bears have been seen")
+    expect(text).not.toMatch(/sankri|starts? (at|from)/i)
   })
 })
 

@@ -3,7 +3,7 @@
 // Treks are information pages with a WhatsApp enquiry. They have no price, dates, seats or online
 // booking, so do not add any here.
 //
-// Facts are approximate, taken from public trek guides, and every trek page says so. Every fact
+// Facts are approximate, from public trek guides and the owner, and every trek page says so. Every fact
 // field is optional: leave one out and the site hides that fact or section completely. Never fill
 // a gap with filler text.
 //
@@ -74,7 +74,8 @@ const GEAR = [
 
 const SNOW_GEAR = [...GEAR, "Gaiters or microspikes (snow, early season)"]
 
-const EXPERIENCED_ONLY = "For experienced trekkers only, with local guides and the permission of local people."
+const LAKE_ACCESS_NOTICE =
+  "Access to this lake changes from season to season, and the route from the Kwar side is not open at present. Most visitors are local trekkers. Please ask us before you travel, and do not attempt this trek without a local guide."
 
 export const SAFETY_LINE = "Go slowly, watch for altitude sickness, and never trek the high passes without a guide."
 
@@ -82,15 +83,15 @@ export const TREKS: Trek[] = [
   {
     slug: "churdhar",
     name: "Churdhar",
-    region: "Sirmaur district, also approached from Sarain (Chaupal, Shimla)",
+    region: "Sirmaur district; the owner's route starts at Sarain village (Chaupal, Shimla district)",
     difficulty: "Easy to Moderate",
     duration: "2 days (2 to 3)",
-    distance: "About 16 km round trip from Sarain, about 32 km from Nohradhar",
+    distance: "About 8 km one way from Sarain (about 16 km round trip). From the road head it is about 6 to 6.5 km one way.",
     maxAltitude: "3,647 m (11,965 ft)",
     bestSeason: "Roughly April to November. Expect snow in winter.",
     intro: [
       "Churdhar, also called Chur Chandani, is the highest peak in Sirmaur and the outer Himalayas. The trek has forest trails and caves, and a large Shiva statue stands at the top.",
-      "The Shirgul Devta temple (Chudeshwar Mahadev) sits just below the summit. You can start from Nohradhar, or from Sarain on the Shimla side.",
+      "The Shirgul Devta temple (Chudeshwar Mahadev) sits just below the summit. This route starts at Sarain village in Chaupal, Shimla district.",
     ],
     highlights: [
       "Highest peak in Sirmaur and the outer Himalayas",
@@ -99,9 +100,14 @@ export const TREKS: Trek[] = [
       "Forest trails and caves",
     ],
     itinerary: [
-      { day: 1, title: "Start and walk up", text: "Reach the start (Nohradhar or Sarain) and walk up toward Jam Nallah camp." },
+      {
+        day: 1,
+        title: "Sarain and the walk up",
+        text: "Reach Sarain (Bijat Maharaj temple) and walk up through deodar forest toward the Shirgul temple area.",
+      },
       { day: 2, title: "Summit and back" },
     ],
+    itineraryIsPartial: true,
     thingsToCarry: GEAR,
     photos: photos("churdhar", [
       "Wooden temple with a slate roof beside tall rocks, with a person standing on the paved courtyard",
@@ -120,7 +126,7 @@ export const TREKS: Trek[] = [
     distance: "About 22 km",
     maxAltitude: "About 3,750 m (12,300 ft)",
     bestSeason:
-      "Late June, September and October. The pass road is open about May to November and snowed in otherwise. Experienced winter treks are possible.",
+      "Late June, September and October. The pass road is open about May to November and snowed in otherwise.",
     intro: [
       "Chanshal Pass is the crossing between the Rohru side of the Pabbar Valley and remote Dodra-Kwar. It is one of the quiet, offbeat treks near Shimla.",
       "The trek starts at Larot village, with open alpine meadows such as Litham Thach and wide Himalayan views.",
@@ -208,14 +214,14 @@ export const TREKS: Trek[] = [
   {
     slug: "rupin-pass",
     name: "Rupin Pass",
-    region: "Dhaula (Uttarakhand) to Sangla (Kinnaur, Himachal)",
+    region: "Jiskun (Himachal) to Sangla (Kinnaur)",
     difficulty: "Moderate to Difficult",
     duration: "7 days",
     distance: "About 44 km",
     maxAltitude: "4,650 m (15,250 ft)",
     bestSeason: "Best in May to June and September to October. Heavy snow closes it from November to April.",
     intro: [
-      "Rupin Pass goes from Dhaula in Uttarakhand to Sangla in Kinnaur, Himachal. Along the way are hanging villages, the Rati Pheri meadow, snow bridges and the pass crossing.",
+      "The Rupin Pass trek starts at Jiskun in Himachal and ends at Sangla in Kinnaur; an older route starts from Dhaula in Uttarakhand. Along the way are hanging villages, the Rati Pheri meadow, snow bridges and the pass crossing.",
       "The Upper Waterfall camp looks out on the three-stage Rupin waterfall, and the trek has views of the Kinner Kailash range.",
     ],
     highlights: [
@@ -250,8 +256,14 @@ export const TREKS: Trek[] = [
   {
     slug: "bharadsar-lake",
     name: "Bharadsar Lake",
-    intro: ["Bharadsar Lake is a high-altitude lake in the Himalayas, reached by a multi-day trek."],
-    notice: EXPERIENCED_ONLY,
+    difficulty: "Difficult",
+    duration: "About 7 days round trip (allow at least a week)",
+    maxAltitude: "About 4,300 m",
+    bestSeason: "Summer. Not possible in winter snow or in the monsoon.",
+    intro: [
+      "Bharadsar Lake is a remote high lake in the Dodra-Kwar area. The climb is very steep, with peaks one after another, and the first peak is Bisting Top.",
+    ],
+    notice: LAKE_ACCESS_NOTICE,
     photos: photos("bharadsar-lake", [
       "Rocky valley with patches of snow leading to snowy peaks under a cloudy sky",
       "Waterfall on a rocky mountainside, with a trekker carrying a pack among boulders",
@@ -261,10 +273,13 @@ export const TREKS: Trek[] = [
   {
     slug: "kanasar-lake",
     name: "Kanasar Lake",
+    difficulty: "Difficult",
+    maxAltitude: "About 4,400 to 4,600 m (guides differ)",
+    bestSeason: "May to June and September to October",
     intro: [
-      "Kanasar Lake is a remote lake at about 4,600 m, in the Himalayas where Himachal and Uttarakhand meet. Public guides start the trek from Sankri.",
+      "Kanasar Lake is a remote lake about a kilometre across, with small islands and thin ice even in mid-June. Expect steep slopes and deep snow, and note that bears have been seen.",
     ],
-    notice: EXPERIENCED_ONLY,
+    notice: LAKE_ACCESS_NOTICE,
   },
 ]
 
