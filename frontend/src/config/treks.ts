@@ -171,6 +171,17 @@ export const TREKS: Trek[] = [
     itineraryIsPartial: true,
     thingsToCarry: GEAR,
     stayPropertyName: "Hotel SSS (The Chanshal Retreat)",
+    photos: photos("chanshal-pass", [
+      {
+        alt: "Horses grazing on a green alpine meadow dotted with grey boulders, with forested ridges behind, on the Chanshal Pass route",
+        credit: {
+          author: "Prithvijeet Singh Thakur",
+          licence: "CC BY-SA 4.0",
+          licenceUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+          sourceUrl: "https://commons.wikimedia.org/wiki/File:Chanshal_pass.jpg",
+        },
+      },
+    ]),
   },
   {
     slug: "chandranahan-lake",
