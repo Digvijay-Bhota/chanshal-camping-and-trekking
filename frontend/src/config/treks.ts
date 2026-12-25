@@ -124,7 +124,7 @@ export const TREKS: Trek[] = [
     difficulty: "Easy to Moderate",
     duration: "4 days",
     distance: "About 22 km",
-    maxAltitude: "About 3,750 m (12,300 ft)",
+    maxAltitude: "About 4,500 m (14,760 ft)",
     bestSeason:
       "Late June, September and October. The pass road is open about May to November and snowed in otherwise.",
     intro: [
@@ -152,7 +152,7 @@ export const TREKS: Trek[] = [
     region: "Janglik, Pabbar Valley, near Rohru, Shimla district",
     difficulty: "Moderate",
     duration: "6 days, Shimla to Shimla",
-    distance: "About 24 km",
+    distance: "About 32 km",
     maxAltitude: "About 4,200 m (13,900 ft)",
     bestSeason: "May to June and September to October. Guides also go from mid-April to mid-October.",
     intro: [
