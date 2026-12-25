@@ -121,7 +121,7 @@ export const TREKS: Trek[] = [
     slug: "chanshal-pass",
     name: "Chanshal Pass",
     region: "Pabbar Valley, Shimla district (Rohru side to Dodra-Kwar)",
-    difficulty: "Easy to Moderate",
+    difficulty: "Moderate",
     duration: "4 days",
     distance: "About 22 km",
     maxAltitude: "About 4,500 m (14,760 ft)",
