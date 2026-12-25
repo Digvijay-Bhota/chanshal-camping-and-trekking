@@ -1,18 +1,31 @@
 import type { Trek } from "../config/treks"
+import PhotoPlaceholder from "./PhotoPlaceholder"
 
-// Locally hosted image when the trek has one, otherwise a gradient placeholder.
-// Never hot-links: `image` must be a path on this site.
-function TrekCover({ trek, className = "h-40" }: { trek: Pick<Trek, "name" | "image">; className?: string }) {
-  if (trek.image) {
-    return <img src={trek.image} alt={trek.name} loading="lazy" className={`w-full object-cover ${className}`} />
+// The trek's first photo, or the site's "Photos coming soon" tile when it has none.
+function TrekCover({
+  trek,
+  className = "h-40",
+  lazy = true,
+}: {
+  trek: Pick<Trek, "photos">
+  className?: string
+  lazy?: boolean
+}) {
+  const cover = trek.photos?.[0]
+  if (cover) {
+    return (
+      <img
+        src={cover.src}
+        alt={cover.alt}
+        loading={lazy ? "lazy" : "eager"}
+        className={`w-full object-cover ${className}`}
+      />
+    )
   }
   return (
-    <div
-      role="img"
-      aria-label={`${trek.name} (no photo yet)`}
-      data-testid="trek-cover-placeholder"
-      className={`w-full bg-gradient-to-br from-green-600 via-emerald-700 to-slate-800 ${className}`}
-    />
+    <div className={`w-full overflow-hidden ${className}`}>
+      <PhotoPlaceholder />
+    </div>
   )
 }
 

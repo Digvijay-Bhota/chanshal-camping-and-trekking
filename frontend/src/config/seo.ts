@@ -43,10 +43,10 @@ export const TREK_NOT_FOUND_META: PageMeta = {
   description: "We couldn't find that trek. It may have moved or the link may be wrong.",
 }
 
-export function trekMeta(trek: Pick<Trek, "name" | "summary">): PageMeta {
+export function trekMeta(trek: Pick<Trek, "name" | "intro">): PageMeta {
   return {
     title: `${trek.name} | Treks | ${SITE_NAME}`,
-    description: clip(trek.summary),
+    description: clip(trek.intro[0] ?? TREKS_META.description),
   }
 }
 
@@ -107,8 +107,7 @@ export function getPublicPages(
     ...treks.map((trek): PublicPage => ({
       path: `/treks/${trek.slug}`,
       ...trekMeta(trek),
-      // Sample treks hold placeholder text and must not be indexed.
-      noindex: trek.isSample,
+      noindex: false,
       breadcrumbs: [
         { name: "Home", path: "/" },
         { name: "Treks", path: "/treks" },
