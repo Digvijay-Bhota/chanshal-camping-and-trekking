@@ -77,9 +77,19 @@ describe("trek data", () => {
     expect([...used].sort()).toEqual([...PHOTO_FILES].sort())
   })
 
-  it("has no photos yet for three treks, and alt text on every photo", () => {
-    expect(TREKS.filter((t) => !t.photos).map((t) => t.slug)).toEqual(["chanshal-pass", "buran-ghati", "kanasar-lake"])
+  it("has no photos yet for two treks, and alt text on every photo", () => {
+    expect(TREKS.filter((t) => !t.photos).map((t) => t.slug)).toEqual(["buran-ghati", "kanasar-lake"])
     for (const photo of TREKS.flatMap((t) => t.photos ?? [])) expect(photo.alt.length).toBeGreaterThan(10)
+  })
+
+  it("credits every photo that came from Wikimedia Commons, with a licence link", () => {
+    const credited = TREKS.flatMap((t) => t.photos ?? []).filter((p) => p.credit)
+    expect(credited.length).toBeGreaterThan(0)
+    for (const { credit } of credited) {
+      expect(credit!.author.length).toBeGreaterThan(2)
+      expect(credit!.licence).toMatch(/^CC (BY|BY-SA)( |$)/)
+      expect(credit!.sourceUrl).toMatch(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/)
+    }
   })
 
   it("gives snow gear to Rupin Pass and Buran Ghati only, and no gear to the lake pages", () => {
