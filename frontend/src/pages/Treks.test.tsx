@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom"
 import Treks, { TrekCard } from "./Treks"
 import TrekDetail, { TrekDetailView } from "./TrekDetail"
 import Footer from "../components/Footer"
-import { SAFETY_LINE, TREKS, type Trek } from "../config/treks"
+import { SAFETY_LINE, TREKS, photoCredits, type PhotoCredit, type Trek } from "../config/treks"
 import { writeCampsCache } from "../utils/campsCache"
 import type { Camp } from "./Home"
 
@@ -416,6 +416,61 @@ describe("trek gallery", () => {
     renderAt("/treks/buran-ghati")
     expect(screen.queryByRole("region", { name: /photo gallery/ })).toBeNull()
     expect(screen.getByText("Photos coming soon")).toBeTruthy()
+  })
+})
+
+describe("photo credits", () => {
+  const credit: PhotoCredit = {
+    author: "Test Photographer",
+    licence: "CC BY-SA 4.0",
+    licenceUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Test.jpg",
+  }
+  const photo = (n: number, withCredit: boolean) => ({
+    src: `/images/treks/test/0${n}.webp`,
+    thumb: `/images/treks/test/0${n}-thumb.webp`,
+    alt: `Test photo number ${n} of a mountain`,
+    ...(withCredit ? { credit } : {}),
+  })
+  const renderTrek = (photos: Trek["photos"]) =>
+    render(
+      <MemoryRouter>
+        <TrekDetailView trek={{ slug: "t", name: "Test Trek", intro: ["Intro."], photos }} />
+      </MemoryRouter>,
+    )
+
+  it("shows the credit under a credited photo, in the lightbox, and in a Photo credits line", () => {
+    renderTrek([photo(1, true), photo(2, false)])
+    const gallery = screen.getByRole("region", { name: "Test Trek photo gallery" })
+    const author = within(gallery).getByRole("link", { name: "Test Photographer" })
+    expect(author.getAttribute("href")).toBe(credit.sourceUrl)
+    expect(within(gallery).getByRole("link", { name: "CC BY-SA 4.0" }).getAttribute("href")).toBe(credit.licenceUrl)
+
+    fireEvent.click(within(gallery).getByRole("button", { name: /full screen/ }))
+    const dialog = screen.getByRole("dialog", { name: "Test Trek photos" })
+    expect(within(dialog).getByRole("link", { name: "Test Photographer" }).getAttribute("href")).toBe(credit.sourceUrl)
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" })
+
+    expect(screen.getByText(/Photo credits:/).textContent).toContain("Test Photographer (CC BY-SA 4.0)")
+  })
+
+  it("shows no credit for a photo without one, and no Photo credits line when none is credited", () => {
+    renderTrek([photo(1, false), photo(2, false)])
+    expect(screen.queryByText(/Photo:/)).toBeNull()
+    expect(screen.queryByText(/Photo credits/)).toBeNull()
+  })
+
+  it("follows the photo: the credit appears only while the credited photo is shown", () => {
+    renderTrek([photo(1, true), photo(2, false)])
+    const gallery = screen.getByRole("region", { name: "Test Trek photo gallery" })
+    expect(within(gallery).queryByRole("link", { name: "Test Photographer" })).not.toBeNull()
+    fireEvent.click(within(gallery).getByRole("button", { name: "Show photo 2 of 2" }))
+    expect(within(gallery).queryByRole("link", { name: "Test Photographer" })).toBeNull()
+  })
+
+  it("lists each credited source once", () => {
+    expect(photoCredits([photo(1, true), photo(2, true), photo(3, false)])).toEqual([credit])
+    expect(photoCredits(undefined)).toEqual([])
   })
 })
 

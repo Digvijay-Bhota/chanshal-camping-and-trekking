@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
-import { SAFETY_LINE, findTrekBySlug, trekWhatsappEnquiryUrl, type Trek } from "../config/treks"
+import { SAFETY_LINE, findTrekBySlug, photoCredits, trekWhatsappEnquiryUrl, type Trek } from "../config/treks"
 import { TREK_NOT_FOUND_META, trekMeta } from "../config/seo"
 import { useDocumentMeta } from "../utils/useDocumentMeta"
 import { useDocumentTitle } from "../utils/useDocumentTitle"
@@ -95,6 +95,30 @@ function Enquiry({ trek }: { trek: Trek }) {
         Enquire on WhatsApp
       </a>
     </section>
+  )
+}
+
+function PhotoCreditsLine({ trek }: { trek: Trek }) {
+  const credits = photoCredits(trek.photos)
+  if (credits.length === 0) return null
+  return (
+    <p className="text-xs opacity-70">
+      Photo credits:{" "}
+      {credits.map((credit, i) => (
+        <span key={credit.sourceUrl}>
+          {i > 0 ? "; " : ""}
+          <a href={credit.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">
+            {credit.author}
+          </a>{" "}
+          (
+          <a href={credit.licenceUrl} target="_blank" rel="noopener noreferrer" className="underline">
+            {credit.licence}
+          </a>
+          )
+        </span>
+      ))}
+      . Photos from Wikimedia Commons, resized.
+    </p>
   )
 }
 
@@ -194,6 +218,8 @@ export function TrekDetailView({ trek }: { trek: Trek }) {
         {trek.stayPropertyName ? <TrekStayCard propertyName={trek.stayPropertyName} /> : null}
 
         <Enquiry trek={trek} />
+
+        <PhotoCreditsLine trek={trek} />
       </article>
     </div>
   )
