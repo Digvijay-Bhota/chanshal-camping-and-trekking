@@ -18,7 +18,7 @@ function Hero() {
       />
 
       {/* 🌑 GRADIENT OVERLAY */}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/50 to-black/80" />
+      <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/10 to-black/45" />
 
       {/* ✨ CONTENT */}
       <div className="relative z-10 flex flex-col justify-center items-center h-full text-center text-white px-4">
@@ -27,7 +27,7 @@ function Hero() {
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
-          className="text-4xl md:text-6xl font-bold mb-4 leading-tight"
+          className="text-4xl md:text-6xl font-bold mb-4 leading-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]"
         >
           Explore Chanshal Valley 🏔️
         </motion.h1>
@@ -36,7 +36,7 @@ function Hero() {
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2, duration: 0.6 }}
-          className="max-w-2xl text-lg text-gray-200 mb-6"
+          className="max-w-2xl text-lg text-white mb-6 drop-shadow-[0_1px_6px_rgba(0,0,0,0.7)]"
         >
           Book camps, treks & unforgettable mountain experiences.
         </motion.p>
