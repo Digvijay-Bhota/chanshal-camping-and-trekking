@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom"
-import { TREKS, formatDuration } from "../config/treks"
-import SampleDetailsBadge from "./SampleDetailsBadge"
+import { TREKS, trekTagline } from "../config/treks"
 
 const FEATURED_COUNT = 3
 
@@ -18,13 +17,8 @@ function HomeTreks() {
       <ul className="grid gap-4 sm:grid-cols-3">
         {featured.map((trek) => (
           <li key={trek.slug} className="rounded-xl bg-gray-100 p-4 shadow-lg dark:bg-gray-800">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-lg font-semibold">{trek.name}</h3>
-              {trek.isSample ? <SampleDetailsBadge /> : null}
-            </div>
-            <p className="mt-1 text-sm font-medium text-green-700 dark:text-green-400">
-              {trek.difficulty} · {formatDuration(trek.durationDays)}
-            </p>
+            <h3 className="text-lg font-semibold">{trek.name}</h3>
+            <p className="mt-1 text-sm font-medium text-green-700 dark:text-green-400">{trekTagline(trek)}</p>
           </li>
         ))}
       </ul>

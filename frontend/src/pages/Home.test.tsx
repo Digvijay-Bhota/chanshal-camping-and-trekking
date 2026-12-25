@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom"
 import Home from "./Home"
 import StayTypeFilter from "../components/StayTypeFilter"
-import { TREKS, formatDuration } from "../config/treks"
+import { TREKS, trekTagline } from "../config/treks"
 import { CAMPS_CACHE_KEY, CAMPS_CACHE_MAX_AGE_MS } from "../utils/campsCache"
 import { parseStayFilter, stayKindOf } from "../utils/stayType"
 
@@ -604,7 +604,7 @@ describe("Home treks teaser and booking steps", () => {
     expect(items).toHaveLength(3)
     TREKS.slice(0, 3).forEach((trek, i) => {
       expect(within(items[i]).getByRole("heading", { level: 3, name: trek.name })).toBeTruthy()
-      expect(items[i].textContent).toContain(`${trek.difficulty} · ${formatDuration(trek.durationDays)}`)
+      expect(items[i].textContent).toContain(trekTagline(trek))
     })
     expect(within(section).getByRole("link", { name: "See all treks" }).getAttribute("href")).toBe("/treks")
   })

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, render } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import indexHtml from "../../index.html?raw"
@@ -13,13 +13,19 @@ import Treks from "../pages/Treks"
 import TrekDetail from "../pages/TrekDetail"
 import RefundPolicy from "../pages/RefundPolicy"
 
+// Trek pages with a "stay near" card ask for the camps list; keep that off the network.
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => [] }) as Response))
+})
+
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
   document.head.querySelector('meta[name="description"]')?.remove()
 })
 
 const SITE = "https://example.test"
-const REAL_TREK: Trek = { ...TREKS[0], slug: "real-trek", name: "Real Trek", summary: "A real summary.", isSample: false }
+const REAL_TREK: Trek = { ...TREKS[0], slug: "real-trek", name: "Real Trek", intro: ["A real summary."] }
 
 function build(treks: Trek[] = [REAL_TREK, ...TREKS], siteUrl = SITE) {
   const pages = getPublicPages(treks)
@@ -106,34 +112,33 @@ describe("static pages: per-route tags", () => {
   })
 })
 
-describe("static pages: sample treks", () => {
-  const { doc, byFile } = build()
+describe("static pages: trek pages are indexed", () => {
+  const { doc, byFile } = build(TREKS)
 
-  it("marks sample treks noindex", () => {
-    for (const trek of TREKS) {
-      expect(trek.isSample).toBe(true)
-      expect(attr(doc(`treks/${trek.slug}/index.html`), 'meta[name="robots"]')).toBe("noindex")
-    }
+  it("marks no trek or other page noindex", () => {
+    const files = [...byFile.keys()].filter((f) => f.endsWith("index.html"))
+    expect(files).toEqual(expect.arrayContaining(TREKS.map((t) => `treks/${t.slug}/index.html`)))
+    for (const file of files) expect(doc(file).head.querySelector('meta[name="robots"]')).toBeNull()
   })
 
-  it("does not mark real treks or other pages noindex", () => {
-    for (const file of ["treks/real-trek/index.html", "index.html", "treks/index.html", "cancellation-policy/index.html", "terms/index.html", "privacy/index.html", "contact/index.html"]) {
-      expect(doc(file).head.querySelector('meta[name="robots"]')).toBeNull()
-    }
+  it("describes each trek with its own first intro paragraph", () => {
+    const descriptions = TREKS.map((t) => attr(doc(`treks/${t.slug}/index.html`), 'meta[name="description"]')!)
+    expect(new Set(descriptions).size).toBe(TREKS.length)
+    TREKS.forEach((trek, i) => expect(trek.intro[0].startsWith(descriptions[i].replace(/…$/, ""))).toBe(true))
   })
 
-  it("leaves sample treks out of the sitemap and keeps the real one in", () => {
+  it("lists every trek and public page in the sitemap, and no private pages", () => {
     const sitemap = byFile.get("sitemap.xml") ?? ""
-    for (const trek of TREKS) expect(sitemap).not.toContain(`/treks/${trek.slug}<`)
-    expect(sitemap).toContain(`<loc>${SITE}/treks/real-trek</loc>`)
-  })
-})
-
-describe("sitemap", () => {
-  it("lists only the real routes (no sample treks, no private pages)", () => {
-    const sitemap = build(TREKS).byFile.get("sitemap.xml") ?? ""
     const locs = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1])
-    expect(locs).toEqual([`${SITE}/`, `${SITE}/treks`, `${SITE}/cancellation-policy`, `${SITE}/terms`, `${SITE}/privacy`, `${SITE}/contact`])
+    expect(locs).toEqual([
+      `${SITE}/`,
+      `${SITE}/treks`,
+      ...TREKS.map((t) => `${SITE}/treks/${t.slug}`),
+      `${SITE}/cancellation-policy`,
+      `${SITE}/terms`,
+      `${SITE}/privacy`,
+      `${SITE}/contact`,
+    ])
     expect(sitemap).not.toMatch(/admin|login|booking|account/)
     expect(sitemap).toContain("http://www.sitemaps.org/schemas/sitemap/0.9")
   })
@@ -215,7 +220,7 @@ describe("drift guards", () => {
       expect(page.description.length).toBeGreaterThan(0)
       expect(page.description.length).toBeLessThanOrEqual(160)
     }
-    expect(trekMeta({ name: "Long", summary: "word ".repeat(60) }).description.length).toBeLessThanOrEqual(160)
+    expect(trekMeta({ name: "Long", intro: ["word ".repeat(60)] }).description.length).toBeLessThanOrEqual(160)
   })
 
   it("rejects a bad site URL", () => {

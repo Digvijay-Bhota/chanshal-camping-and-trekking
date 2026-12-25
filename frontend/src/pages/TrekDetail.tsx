@@ -1,17 +1,100 @@
+import type { ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
-import { findTrekBySlug, formatDuration, trekWhatsappEnquiryUrl } from "../config/treks"
+import { SAFETY_LINE, findTrekBySlug, trekWhatsappEnquiryUrl, type Trek } from "../config/treks"
 import { TREK_NOT_FOUND_META, trekMeta } from "../config/seo"
 import { useDocumentMeta } from "../utils/useDocumentMeta"
 import { useDocumentTitle } from "../utils/useDocumentTitle"
-import SampleDetailsBadge from "../components/SampleDetailsBadge"
 import TrekCover from "../components/TrekCover"
+import TrekGallery from "../components/TrekGallery"
+import TrekStayCard from "../components/TrekStayCard"
 
-function Fact({ label, value }: { label: string; value: string }) {
+// Facts that are not known are left out altogether, and with none of them there is no strip.
+function QuickFacts({ trek }: { trek: Trek }) {
+  const facts = [
+    ["Difficulty", trek.difficulty],
+    ["Duration", trek.duration],
+    ["Distance", trek.distance],
+    ["Max altitude", trek.maxAltitude],
+  ].filter((fact): fact is [string, string] => Boolean(fact[1]))
+
+  if (facts.length === 0) return null
+
   return (
-    <div className="rounded-lg bg-gray-100 p-3 dark:bg-gray-800">
-      <dt className="text-xs uppercase tracking-wide opacity-60">{label}</dt>
-      <dd className="mt-1 font-semibold">{value}</dd>
-    </div>
+    <dl aria-label="Quick facts" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {facts.map(([label, value]) => (
+        <div key={label} className="rounded-lg bg-gray-100 p-3 dark:bg-gray-800">
+          <dt className="text-xs uppercase tracking-wide opacity-60">{label}</dt>
+          <dd className="mt-1 font-semibold">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2 className="mb-3 text-xl font-semibold">{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+function BulletList({ items }: { items: string[] }) {
+  return (
+    <ul className="list-outside list-disc space-y-1 pl-5">
+      {items.map((item) => (
+        <li key={item}>{item}</li>
+      ))}
+    </ul>
+  )
+}
+
+function Itinerary({ trek }: { trek: Trek }) {
+  if (!trek.itinerary?.length) return null
+
+  return (
+    <Section title="Day by day">
+      <ol className="ml-2 border-l-2 border-green-600/40">
+        {trek.itinerary.map((day) => (
+          <li key={day.day} className="relative pb-5 pl-5 last:pb-0">
+            <span
+              aria-hidden="true"
+              className="absolute -left-[7px] top-1.5 h-3 w-3 rounded-full bg-green-700 dark:bg-green-500"
+            />
+            <p className="font-semibold">
+              Day {day.day}: {day.title}
+            </p>
+            {day.text ? <p className="mt-1 text-sm opacity-80">{day.text}</p> : null}
+          </li>
+        ))}
+      </ol>
+      {trek.itineraryIsPartial ? (
+        <p className="mt-4 text-sm opacity-80">The full day plan is fixed with your guide when you enquire.</p>
+      ) : null}
+    </Section>
+  )
+}
+
+function Enquiry({ trek }: { trek: Trek }) {
+  return (
+    <section aria-labelledby="enquiry-heading" className="rounded-xl bg-green-50 p-5 dark:bg-green-900/30">
+      <h2 id="enquiry-heading" className="text-xl font-semibold">
+        Interested? Enquire on WhatsApp
+      </h2>
+      <p className="mt-2">
+        Treks are arranged on enquiry. Message us on WhatsApp to talk about dates, group size and price.
+      </p>
+      <p className="mt-1 text-sm opacity-80">Enquire to plan this trek with local guides.</p>
+      <a
+        href={trekWhatsappEnquiryUrl(trek)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-4 flex min-h-[44px] items-center justify-center rounded-lg bg-green-700 px-4 py-3 font-semibold text-white transition hover:bg-green-800 sm:inline-flex"
+      >
+        Enquire on WhatsApp
+      </a>
+    </section>
   )
 }
 
@@ -41,10 +124,11 @@ function TrekDetail() {
     return <TrekNotFound />
   }
 
-  return <TrekDetailView trek={trek} />
+  // Keyed so the gallery and stay card start afresh on another trek.
+  return <TrekDetailView key={trek.slug} trek={trek} />
 }
 
-function TrekDetailView({ trek }: { trek: NonNullable<ReturnType<typeof findTrekBySlug>> }) {
+export function TrekDetailView({ trek }: { trek: Trek }) {
   const meta = trekMeta(trek)
   useDocumentTitle(meta.title)
   useDocumentMeta({ description: meta.description })
@@ -52,79 +136,64 @@ function TrekDetailView({ trek }: { trek: NonNullable<ReturnType<typeof findTrek
   return (
     <div className="pt-24 pb-10">
       <article className="container max-w-3xl space-y-8">
-        <Link to="/treks" className="text-sm text-green-700 hover:underline dark:text-green-400">
+        <Link
+          to="/treks"
+          className="inline-flex min-h-[44px] items-center text-sm text-green-700 hover:underline dark:text-green-400"
+        >
           ← All treks
         </Link>
 
         <header className="space-y-3">
-          <TrekCover trek={trek} className="h-52 rounded-xl sm:h-64" />
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-3xl font-bold">{trek.name}</h1>
-            {trek.isSample ? <SampleDetailsBadge /> : null}
-          </div>
-          <p className="text-sm opacity-70">📍 {trek.region}</p>
+          <TrekCover trek={trek} lazy={false} className="h-52 rounded-xl sm:h-64" />
+          <h1 className="text-3xl font-bold">{trek.name}</h1>
+          {trek.region ? <p className="text-sm opacity-70">📍 {trek.region}</p> : null}
         </header>
 
-        {trek.isSample ? (
-          <p
-            role="note"
-            className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-100"
-          >
-            Sample details: the information on this page is placeholder content and is not accurate.
-            Please enquire on WhatsApp for real details.
+        <div className="space-y-3">
+          <QuickFacts trek={trek} />
+          <p role="note" className="text-sm opacity-70">
+            Details are approximate and based on public trek guides. Your guide confirms the exact route, timings
+            and price when you enquire.
           </p>
+        </div>
+
+        <div className="space-y-4 text-lg leading-relaxed">
+          {trek.intro.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+        </div>
+
+        <TrekGallery photos={trek.photos} name={trek.name} />
+
+        {trek.highlights?.length ? (
+          <Section title="Why go">
+            <BulletList items={trek.highlights} />
+          </Section>
         ) : null}
 
-        <p>{trek.summary}</p>
+        <Itinerary trek={trek} />
 
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Fact label="Difficulty" value={trek.difficulty} />
-          <Fact label="Duration" value={formatDuration(trek.durationDays)} />
-          <Fact label="Distance" value={`${trek.distanceKm} km`} />
-          <Fact label="Max altitude" value={`${trek.maxAltitudeM} m`} />
-          <Fact label="Best season" value={trek.bestSeason} />
-        </dl>
+        {trek.bestSeason ? (
+          <Section title="Best time">
+            <p>{trek.bestSeason}</p>
+          </Section>
+        ) : null}
 
-        <section>
-          <h2 className="mb-2 text-xl font-semibold">Highlights</h2>
-          <ul className="list-inside list-disc space-y-1">
-            {trek.highlights.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </section>
+        {trek.thingsToCarry?.length ? (
+          <Section title="Things to carry">
+            <BulletList items={trek.thingsToCarry} />
+          </Section>
+        ) : null}
 
-        <section>
-          <h2 className="mb-2 text-xl font-semibold">Itinerary</h2>
-          <ol className="space-y-3">
-            {trek.itinerary.map((day) => (
-              <li key={day.day} className="rounded-lg bg-gray-100 p-4 dark:bg-gray-800">
-                <p className="font-semibold">
-                  Day {day.day}: {day.title}
-                </p>
-                <p className="mt-1 text-sm opacity-80">{day.text}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
+        {trek.notice ? <p className="font-semibold">{trek.notice}</p> : null}
 
-        <section>
-          <h2 className="mb-2 text-xl font-semibold">Things to carry</h2>
-          <ul className="list-inside list-disc space-y-1">
-            {trek.thingsToCarry.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </section>
+        <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-100">
+          {SAFETY_LINE}
+        </p>
 
-        <a
-          href={trekWhatsappEnquiryUrl(trek)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="block rounded-lg bg-green-700 px-4 py-3 text-center font-semibold text-white transition hover:bg-green-800 sm:inline-block"
-        >
-          Enquire on WhatsApp
-        </a>
+        {trek.stayPropertyName ? <TrekStayCard propertyName={trek.stayPropertyName} /> : null}
+
+        <Enquiry trek={trek} />
       </article>
     </div>
   )

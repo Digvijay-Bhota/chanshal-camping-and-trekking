@@ -1,28 +1,24 @@
 import { Link } from "react-router-dom"
-import { TREKS, formatDuration, type Trek } from "../config/treks"
+import { TREKS, trekTagline, type Trek } from "../config/treks"
 import { TREKS_META } from "../config/seo"
 import { useDocumentMeta } from "../utils/useDocumentMeta"
 import { useDocumentTitle } from "../utils/useDocumentTitle"
-import SampleDetailsBadge from "../components/SampleDetailsBadge"
 import TrekCover from "../components/TrekCover"
 
 export function TrekCard({ trek }: { trek: Trek }) {
+  const tagline = trekTagline(trek)
+
   return (
     <div className="flex flex-col overflow-hidden rounded-xl bg-gray-100 shadow-lg dark:bg-gray-800">
       {/* Without a photo a short strip is enough; a tall empty gradient wastes the card. */}
-      <TrekCover trek={trek} className={trek.image ? "h-40" : "h-24"} />
+      <TrekCover trek={trek} className={trek.photos?.length ? "h-40" : "h-24"} />
 
       <div className="flex flex-1 flex-col gap-3 p-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-xl font-semibold">{trek.name}</h2>
-          {trek.isSample ? <SampleDetailsBadge /> : null}
-        </div>
+        <h2 className="text-xl font-semibold">{trek.name}</h2>
 
-        <p className="text-sm font-medium text-green-700 dark:text-green-400">
-          {trek.difficulty} · {formatDuration(trek.durationDays)}
-        </p>
+        {tagline ? <p className="text-sm font-medium text-green-700 dark:text-green-400">{tagline}</p> : null}
 
-        <p className="text-sm opacity-70">{trek.summary}</p>
+        <p className="line-clamp-3 text-sm opacity-70">{trek.intro[0]}</p>
 
         <Link
           to={`/treks/${trek.slug}`}
