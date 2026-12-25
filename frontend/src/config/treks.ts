@@ -27,10 +27,22 @@ export type TrekItineraryDay = {
   text?: string
 }
 
+/** Where a reused photo came from. Photos the owner took need none. */
+export type PhotoCredit = {
+  author: string
+  /** Short licence name, e.g. "CC BY-SA 4.0". */
+  licence: string
+  /** The licence text. */
+  licenceUrl: string
+  /** The page of the original file, so anyone can check it. */
+  sourceUrl: string
+}
+
 export type TrekPhoto = {
   src: string
   thumb: string
   alt: string
+  credit?: PhotoCredit
 }
 
 export type Trek = {
@@ -52,11 +64,25 @@ export type Trek = {
   stayPropertyName?: string
 }
 
-function photos(slug: string, alts: string[]): TrekPhoto[] {
-  return alts.map((alt, index) => {
+// Each entry is the alt text, or { alt, credit } for a photo that is not the owner's own.
+function photos(slug: string, entries: (string | { alt: string; credit: PhotoCredit })[]): TrekPhoto[] {
+  return entries.map((entry, index) => {
     const base = `/images/treks/${slug}/${String(index + 1).padStart(2, "0")}`
-    return { src: `${base}.webp`, thumb: `${base}-thumb.webp`, alt }
+    const { alt, credit } = typeof entry === "string" ? { alt: entry, credit: undefined } : entry
+    return { src: `${base}.webp`, thumb: `${base}-thumb.webp`, alt, ...(credit ? { credit } : {}) }
   })
+}
+
+/** The credited photos of a trek, one entry per author and licence, for the "Photo credits" line. */
+export function photoCredits(photos?: TrekPhoto[]): PhotoCredit[] {
+  const seen = new Set<string>()
+  const credits: PhotoCredit[] = []
+  for (const photo of photos ?? []) {
+    if (!photo.credit || seen.has(photo.credit.sourceUrl)) continue
+    seen.add(photo.credit.sourceUrl)
+    credits.push(photo.credit)
+  }
+  return credits
 }
 
 const GEAR = [

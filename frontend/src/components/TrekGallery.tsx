@@ -1,13 +1,30 @@
 import { useCallback, useEffect, useRef, useState, type TouchEvent } from "react"
 import { createPortal } from "react-dom"
 import { ChevronLeft, ChevronRight, X } from "lucide-react"
-import type { TrekPhoto } from "../config/treks"
+import type { PhotoCredit, TrekPhoto } from "../config/treks"
 
 // A finger has to travel this far sideways before a touch counts as a swipe.
 const SWIPE_MIN_PX = 50
 
 const ROUND_BUTTON =
   "flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+
+/** "Photo: author, licence", linked to the original file. Nothing for the owner's own photos. */
+export function CreditCaption({ credit, className = "" }: { credit?: PhotoCredit; className?: string }) {
+  if (!credit) return null
+  return (
+    <p className={`text-xs ${className}`}>
+      Photo:{" "}
+      <a href={credit.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">
+        {credit.author}
+      </a>
+      ,{" "}
+      <a href={credit.licenceUrl} target="_blank" rel="noopener noreferrer" className="underline">
+        {credit.licence}
+      </a>
+    </p>
+  )
+}
 
 function Lightbox({
   photos,
@@ -99,6 +116,8 @@ function Lightbox({
         <img src={photo.src} alt={photo.alt} className="max-h-full max-w-full object-contain" />
       </div>
 
+      <CreditCaption credit={photo.credit} className="pb-2 text-center text-white/80" />
+
       {many ? (
         <div className="flex justify-center gap-6">
           <button type="button" onClick={() => onStep(-1)} aria-label="Previous photo" className={ROUND_BUTTON}>
@@ -143,6 +162,7 @@ function TrekGallery({ photos, name }: { photos?: TrekPhoto[]; name: string }) {
         {/* contain, not cover: tall photos would otherwise lose most of the picture. */}
         <img src={current.src} alt={current.alt} className="h-full w-full object-contain" />
       </button>
+      <CreditCaption credit={current.credit} className="opacity-70" />
 
       {count > 1 ? (
         <ul className="flex gap-2 overflow-x-auto p-1">
