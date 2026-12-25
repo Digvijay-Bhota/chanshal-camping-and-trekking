@@ -75,7 +75,7 @@ const GEAR = [
 const SNOW_GEAR = [...GEAR, "Gaiters or microspikes (snow, early season)"]
 
 const LAKE_ACCESS_NOTICE =
-  "Access to this lake changes from season to season, and the route from the Kwar side is not open at present. Most visitors are local trekkers. Please ask us before you travel, and do not attempt this trek without a local guide."
+  "Access to this lake changes from season to season, and the route from the Kwar side is not open at present. More than one route leads to this lake, so ask us which one is open. Most visitors are local trekkers. Please ask us before you travel, and do not attempt this trek without a local guide."
 
 export const SAFETY_LINE = "Go slowly, watch for altitude sickness, and never trek the high passes without a guide."
 

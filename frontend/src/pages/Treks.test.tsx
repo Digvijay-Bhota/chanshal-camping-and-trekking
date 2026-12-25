@@ -205,7 +205,7 @@ describe("/treks/:slug detail", () => {
     expect(screen.getByText(trek.intro[0])).toBeTruthy()
     expect(
       screen.getByText(
-        "Access to this lake changes from season to season, and the route from the Kwar side is not open at present. Most visitors are local trekkers. Please ask us before you travel, and do not attempt this trek without a local guide.",
+        "Access to this lake changes from season to season, and the route from the Kwar side is not open at present. More than one route leads to this lake, so ask us which one is open. Most visitors are local trekkers. Please ask us before you travel, and do not attempt this trek without a local guide.",
       ),
     ).toBeTruthy()
     expect(sectionHeadings()).toEqual(["Best time", "Interested? Enquire on WhatsApp"])
