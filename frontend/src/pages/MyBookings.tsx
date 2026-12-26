@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react"
-import { useLocation, useNavigate } from "react-router-dom"
+import { Link, useLocation, useNavigate } from "react-router-dom"
 import toast from "react-hot-toast"
 import { useAuth } from "../context/AuthContext"
 import { paymentFailureToast, paymentUnconfirmedToast } from "../utils/paymentToast"
@@ -8,6 +8,7 @@ import { UNPAID_BOOKING_EXPIRY_MINUTES } from "../config/policy"
 import CancelBookingDialog from "../components/CancelBookingDialog"
 import { WHATSAPP_NUMBER } from "../config/events"
 import { bookedOptionText } from "../utils/pricing"
+import { formatStayDate } from "../utils/date"
 
 type Camp = {
   name: string
@@ -352,7 +353,7 @@ function MyBookings() {
     )
 
   return (
-    <div className="min-h-screen bg-white text-black dark:bg-gray-900 dark:text-white p-6">
+    <div className="min-h-screen bg-white text-black dark:bg-gray-900 dark:text-white px-6 pb-6 pt-24">
 
       <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-bold mb-2 outline-none">My Bookings 📋</h1>
 
@@ -397,7 +398,7 @@ function MyBookings() {
                   {/* 🏕 CAMP NAME & BADGES */}
                   <div className="flex items-start justify-between gap-2 mb-2">
                     {b.camp?.name && (
-                      <h2 className="text-xl font-bold line-clamp-1">{b.camp.name}</h2>
+                      <h2 className="min-w-0 break-words text-xl font-bold">{b.camp.name}</h2>
                     )}
 
                     <div className="flex flex-wrap items-center gap-1 justify-end shrink-0">
@@ -461,8 +462,8 @@ function MyBookings() {
                       <span className="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-300 mb-0.5">
                         Date
                       </span>
-                      <span className="block text-xs font-bold text-gray-800 dark:text-white truncate">
-                        📅 {b.date}
+                      <span className="block break-words text-xs font-bold text-gray-800 dark:text-white">
+                        📅 {formatStayDate(b.date)}
                       </span>
                     </div>
 
@@ -497,6 +498,17 @@ function MyBookings() {
 
               {/* ACTION BUTTONS */}
               <div className="p-5 pt-0 space-y-2">
+
+                {(isPaid || isRefunded) && (
+                  <Link
+                    to={`/booking/receipt/${b.id}`}
+                    className="flex min-h-[44px] w-full items-center justify-center rounded border border-green-700 text-sm
+                               font-semibold text-green-800 transition hover:bg-green-50 dark:border-green-500
+                               dark:text-green-400 dark:hover:bg-gray-700"
+                  >
+                    View receipt
+                  </Link>
+                )}
 
                 {!isPaid && !isRefunded && !isCancelled && (
                   <button

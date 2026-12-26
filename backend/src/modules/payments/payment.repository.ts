@@ -1,4 +1,5 @@
 import { pool } from "../../db"
+import { todayInIndia } from "../bookings/stay-dates"
 
 export type Payment = {
   id: number
@@ -798,7 +799,9 @@ export async function createPaymentOrderWithLock(
     await client.query("BEGIN")
 
     const bookingRes = await client.query(
-      `SELECT id, user_id, status, payment_status, total_amount FROM bookings WHERE id = $1`,
+      `SELECT id, user_id, status, payment_status, total_amount,
+              to_char(check_in, 'YYYY-MM-DD') AS check_in
+       FROM bookings WHERE id = $1`,
       [bookingId]
     )
 
@@ -822,6 +825,12 @@ export async function createPaymentOrderWithLock(
     if (bookingRow.payment_status !== "unpaid") {
       await client.query("ROLLBACK")
       return { status: "already_paid" }
+    }
+
+    // No new or reused order for a stay whose check-in day (IST) has passed.
+    if (bookingRow.check_in < todayInIndia()) {
+      await client.query("ROLLBACK")
+      return { status: "past_date" }
     }
 
     const totalAmount = Number(bookingRow.total_amount)

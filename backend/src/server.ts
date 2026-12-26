@@ -1362,6 +1362,10 @@ app.get(
           name: user.name,
           phone: b.contactPhone ?? user.phone ?? "",
           date: b.checkIn,
+          checkOut: b.checkOut,
+          // For the receipt. Only a real gateway id is shown, never an old placeholder.
+          paymentId: isRealProviderPaymentId(b.providerPaymentId) ? b.providerPaymentId : null,
+          amountPaid: b.amountPaid,
           people: b.guests,
           days,
           total: b.totalAmount,
@@ -2561,6 +2565,9 @@ app.post(
       }
       if (result.status === "already_paid") {
         return res.status(400).json({ message: "Booking is already paid or processing" })
+      }
+      if (result.status === "past_date") {
+        return res.status(400).json({ message: "Check-in date cannot be in the past" })
       }
       if (result.status === "invalid_amount") {
         return res.status(400).json({ message: "Invalid booking total amount" })

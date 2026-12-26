@@ -25,7 +25,7 @@ function WhatsAppButton() {
         bottom: "calc(1rem + env(safe-area-inset-bottom, 0px))",
         right: "calc(1rem + env(safe-area-inset-right, 0px))",
       }}
-      className="fixed z-40 flex h-14 w-14 items-center justify-center rounded-full
+      className="print:hidden fixed z-40 flex h-14 w-14 items-center justify-center rounded-full
                  bg-green-700 text-white shadow-lg transition hover:bg-green-800 hover:shadow-xl"
     >
       <MessageCircle aria-hidden="true" className="h-7 w-7" />

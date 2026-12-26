@@ -19,6 +19,7 @@ import ChangePassword from "./pages/ChangePassword"
 import AdminDashboard from "./pages/AdminDashboard"
 import AdminProperties from "./pages/AdminProperties"
 import PaymentSuccess from "./pages/PaymentSuccess"
+import Receipt from "./pages/Receipt"
 import RefundPolicy from "./pages/RefundPolicy"
 import Terms from "./pages/Terms"
 import Privacy from "./pages/Privacy"
@@ -118,6 +119,18 @@ function App() {
               <ProtectedRoute>
                 <PageWrapper>
                   <PaymentSuccess />
+                </PageWrapper>
+              </ProtectedRoute>
+            }
+          />
+
+          {/* 🧾 RECEIPT (read-only, printable) */}
+          <Route
+            path="/booking/receipt/:bookingId"
+            element={
+              <ProtectedRoute>
+                <PageWrapper>
+                  <Receipt />
                 </PageWrapper>
               </ProtectedRoute>
             }

@@ -27,6 +27,7 @@ import {
 } from "../utils/pricing"
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "")
+const PAST_DATE_MESSAGE = "Check-in date cannot be in the past"
 
 type Camp = {
   id: number
@@ -176,8 +177,16 @@ function Booking() {
 
   // 🔍 CHECK AVAILABILITY
   useEffect(() => {
-    if (!id || !form.date || !form.days || form.days < 1 || form.days > MAX_STAY_NIGHTS) {
+    if (
+      !id ||
+      !form.date ||
+      form.date < todayInIndia() ||
+      !form.days ||
+      form.days < 1 ||
+      form.days > MAX_STAY_NIGHTS
+    ) {
       setAvailability(null)
+      setCheckingAvailability(false)
       return
     }
 
@@ -267,6 +276,8 @@ function Booking() {
   const lowestOption = lowestPriceOption(priceOptions)
 
   const today = todayInIndia()
+  // The picker's min date does not stop a typed date. The server rejects these too.
+  const isPastDate = form.date !== "" && form.date < today
   const staysTooLong = Number(form.days) > MAX_STAY_NIGHTS
 
   const isSubmitDisabled =
@@ -274,6 +285,7 @@ function Booking() {
     !acceptedPolicy ||
     checkingAvailability ||
     staysTooLong ||
+    isPastDate ||
     (availability !== null && (!availability.available || heldCapacity > (availability.availableCapacity ?? 0)))
 
   const handleSubmit = async () => {
@@ -289,6 +301,11 @@ function Booking() {
 
     if (!form.name || !form.phone || !form.date) {
       toast.error("Please fill all fields")
+      return
+    }
+
+    if (form.date < todayInIndia()) {
+      toast.error(PAST_DATE_MESSAGE)
       return
     }
 
@@ -586,6 +603,11 @@ function Booking() {
                   }
                   className="w-full p-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white dark:[color-scheme:dark] outline-none focus:border-green-500 transition"
                 />
+                {isPastDate && (
+                  <p role="alert" className="mt-1 text-xs text-red-700 dark:text-red-400">
+                    {PAST_DATE_MESSAGE}
+                  </p>
+                )}
               </div>
 
               {/* Tent/room option: how many units, then guests up to what those units hold. */}
@@ -734,7 +756,7 @@ function Booking() {
             <div className="flex justify-between text-lg font-bold">
               <span>Total</span>
               <span className="text-green-700 dark:text-green-500">
-                {selectedOption ? formatRupees(total) : `₹ ${total}`}
+                {isPastDate ? "—" : selectedOption ? formatRupees(total) : `₹ ${total}`}
               </span>
             </div>
 

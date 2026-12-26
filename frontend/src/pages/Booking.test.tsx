@@ -537,3 +537,17 @@ describe("Booking: test mode notice", () => {
     expect(screen.getByRole("button", { name: /Proceed to Payment/ })).toBeTruthy()
   })
 })
+
+describe("past check-in date", () => {
+  it("shows an error, no availability or total, and cannot be submitted", async () => {
+    mockApi(BASE_CAMP)
+    await renderBooking()
+    fireEvent.click(screen.getByRole("checkbox"))
+    type(screen.getByLabelText(/Check-in Date/), "2020-12-20")
+
+    expect(screen.getByRole("alert").textContent).toBe("Check-in date cannot be in the past")
+    expect(screen.queryByText(/guests remaining|Checking availability/)).toBeNull()
+    expect(total()).toBe("Total—")
+    expect((screen.getByRole("button", { name: /Proceed to Payment/ }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
