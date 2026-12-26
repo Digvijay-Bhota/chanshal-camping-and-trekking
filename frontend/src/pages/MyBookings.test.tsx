@@ -208,6 +208,18 @@ describe("My Bookings cancel confirmation", () => {
   })
 })
 
+describe("My Bookings duration", () => {
+  it.each([
+    [1, "1 Night"],
+    [3, "3 Nights"],
+  ])("shows %i as \"%s\"", async (days, text) => {
+    mockApi([{ ...paidRefundable, days }])
+    await renderPage()
+    const duration = screen.getByText("Duration").nextElementSibling!
+    expect(duration.textContent).toBe(`🗓 ${text}`)
+  })
+})
+
 describe("My Bookings unpaid expiry line", () => {
   const EXPIRY_LINE = "Pay within 30 minutes of booking or this booking is released."
 

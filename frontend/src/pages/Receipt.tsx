@@ -10,6 +10,11 @@ const API = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\
 
 type ReceiptBooking = {
   id: number
+  name: string
+  people: number
+  /** Tents or rooms booked; only the option's label says which. */
+  quantity?: number | null
+  priceOptionLabel?: string | null
   date: string
   checkOut?: string
   days: number
@@ -67,10 +72,16 @@ function Receipt() {
     return () => controller.abort()
   }, [bookingId, navigate, location.pathname, refreshUser])
 
+  // The API sends one count for tents and rooms alike, so the option's label tells them apart.
+  const rooms = /\brooms?\b/i.test(booking?.priceOptionLabel ?? "") ? booking?.quantity : null
+
   const rows: [string, string][] = booking
     ? [
         ["Booking ID", `#${booking.id}`],
+        ["Guest name", booking.name],
         ["Stay", booking.camp?.name ?? "Not available"],
+        ["Guests", String(booking.people)],
+        ...(rooms ? [["Rooms", String(rooms)] as [string, string]] : []),
         ["Check-in", formatStayDate(booking.date)],
         ["Check-out", formatStayDate(booking.checkOut ?? addDaysToDateString(booking.date, booking.days))],
         ["Nights", String(booking.days)],

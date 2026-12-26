@@ -481,7 +481,7 @@ function MyBookings() {
                         Duration
                       </span>
                       <span className="block text-xs font-bold text-gray-800 dark:text-white">
-                        🗓 {b.days || 1} {b.days === 1 ? "Day" : "Days"}
+                        🗓 {b.days || 1} {(b.days || 1) === 1 ? "Night" : "Nights"}
                       </span>
                     </div>
                   </div>

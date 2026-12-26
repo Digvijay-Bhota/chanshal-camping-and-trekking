@@ -13,6 +13,10 @@ const auth: AuthContextType = {
 
 const PAID = {
   id: 11,
+  name: "Test Guest",
+  people: 3,
+  quantity: null,
+  priceOptionLabel: null,
   date: "2027-01-12",
   checkOut: "2027-01-14",
   days: 2,
@@ -52,7 +56,10 @@ describe("Receipt", () => {
     await screen.findByText("Booking ID")
 
     expect(value("Booking ID")).toBe("#11")
+    expect(value("Guest name")).toBe("Test Guest")
     expect(value("Stay")).toBe("River Tents")
+    expect(value("Guests")).toBe("3")
+    expect(screen.queryByText("Rooms")).toBeNull()
     expect(value("Check-in")).toBe("12 Jan 2027")
     expect(value("Check-out")).toBe("14 Jan 2027")
     expect(value("Nights")).toBe("2")
@@ -62,6 +69,18 @@ describe("Receipt", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Print" }))
     expect(print).toHaveBeenCalledTimes(1)
+  })
+
+  it("shows the number of rooms for a room booking", async () => {
+    renderReceipt({ ...PAID, priceOptionLabel: "Room", quantity: 2 })
+    await screen.findByText("Booking ID")
+    expect(value("Rooms")).toBe("2")
+  })
+
+  it("has no rooms line for a tent booking", async () => {
+    renderReceipt({ ...PAID, priceOptionLabel: "Tent 4+1", quantity: 2 })
+    await screen.findByText("Booking ID")
+    expect(screen.queryByText("Rooms")).toBeNull()
   })
 
   it("shows a cancelled and refunded booking's status", async () => {
