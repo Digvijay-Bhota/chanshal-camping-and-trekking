@@ -532,7 +532,9 @@ describe("Booking: test mode notice", () => {
     await renderWithHealth(answer({ status: "ok", paymentMode: "test" }))
 
     const notice = await screen.findByText(NOTICE)
-    expect(notice.nextElementSibling).toBe(screen.getByRole("button", { name: /Proceed to Payment/ }))
+    const tagline = screen.getByText("Book once, relax completely.")
+    expect(notice.nextElementSibling).toBe(tagline)
+    expect(tagline.nextElementSibling).toBe(screen.getByRole("button", { name: /Proceed to Payment/ }))
   })
 
   it.each([

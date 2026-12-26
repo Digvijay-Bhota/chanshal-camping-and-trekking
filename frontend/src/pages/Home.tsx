@@ -188,6 +188,10 @@ function Home() {
 
       <Hero />
 
+      <p className="px-4 pt-8 text-center text-lg font-semibold text-green-800 dark:text-green-400 md:text-xl">
+        Just arrive. We've got the rest.
+      </p>
+
       <div id="camps" className="container py-10 scroll-mt-16">
 
         <h1 className="text-3xl mb-8 font-bold text-center">

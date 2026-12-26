@@ -777,10 +777,14 @@ function Booking() {
               </p>
             )}
 
+            <p className="mt-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-200">
+              Book once, relax completely.
+            </p>
+
             <button
               onClick={handleSubmit}
               disabled={isSubmitDisabled}
-              className="w-full mt-3 bg-green-700 py-3 rounded text-lg text-white hover:bg-green-800 transition disabled:opacity-50 font-semibold"
+              className="w-full mt-2 bg-green-700 py-3 rounded text-lg text-white hover:bg-green-800 transition disabled:opacity-50 font-semibold"
             >
               {submitting ? "Initializing Payment..." : "Proceed to Payment 💳"}
             </button>
