@@ -1,8 +1,14 @@
-import { useState } from "react"
-import { EVENTS, EVENT_PRICE_LABEL, whatsappEnquiryUrl, type EventInfo } from "../config/events"
+import { useState } from "react";
+import { PartyPopper } from "lucide-react";
+import {
+  EVENTS,
+  EVENT_PRICE_LABEL,
+  whatsappEnquiryUrl,
+  type EventInfo,
+} from "../config/events";
 
 function VideoSlot({ videoId, title }: { videoId: string; title: string }) {
-  const [playing, setPlaying] = useState(false)
+  const [playing, setPlaying] = useState(false);
 
   return (
     <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-black">
@@ -35,30 +41,47 @@ function VideoSlot({ videoId, title }: { videoId: string; title: string }) {
         </button>
       )}
     </div>
-  )
+  );
 }
 
 function EventCard({ event }: { event: EventInfo }) {
   return (
-    <div className="flex flex-col gap-3 rounded-xl bg-gray-100 p-5 shadow-lg dark:bg-gray-800">
-      <h3 className="text-xl font-semibold">{event.name}</h3>
-      <p className="text-sm font-medium text-green-700 dark:text-green-400">📅 {event.dateLabel}</p>
-      <p className="text-sm opacity-70">{event.blurb}</p>
+    <div className="flex flex-col overflow-hidden rounded-2xl bg-gray-100 shadow-lg transition hover:-translate-y-1 hover:shadow-2xl dark:bg-gray-800">
+      {/* Decorative camp photo; it is not a photo of this event. */}
+      <div className="relative h-40 overflow-hidden bg-green-900">
+        <img
+          src="/images/camps/camp-campfire.webp"
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          className="h-full w-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+        <span className="absolute left-4 top-4 inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1 text-sm font-semibold text-green-800 shadow">
+          <PartyPopper aria-hidden="true" size={16} /> {event.dateLabel}
+        </span>
+      </div>
+      <div className="flex flex-1 flex-col gap-3 p-5">
+        <h3 className="text-xl font-semibold">{event.name}</h3>
+        <p className="text-sm opacity-70">{event.blurb}</p>
 
-      {event.videoId ? <VideoSlot videoId={event.videoId} title={`${event.name} video`} /> : null}
+        {event.videoId ? (
+          <VideoSlot videoId={event.videoId} title={`${event.name} video`} />
+        ) : null}
 
-      <p className="text-sm font-semibold">{EVENT_PRICE_LABEL}</p>
+        <p className="text-sm font-semibold">{EVENT_PRICE_LABEL}</p>
 
-      <a
-        href={whatsappEnquiryUrl(event)}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="mt-auto inline-block rounded-lg bg-green-700 px-4 py-2 text-center text-white transition hover:bg-green-800"
-      >
-        Enquire on WhatsApp
-      </a>
+        <a
+          href={whatsappEnquiryUrl(event)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-auto inline-block rounded-lg bg-green-700 px-4 py-2 text-center text-white transition hover:bg-green-800"
+        >
+          Enquire on WhatsApp
+        </a>
+      </div>
     </div>
-  )
+  );
 }
 
 function Events() {
@@ -71,7 +94,7 @@ function Events() {
         ))}
       </div>
     </section>
-  )
+  );
 }
 
-export default Events
+export default Events;
