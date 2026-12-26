@@ -5,7 +5,7 @@ function Footer() {
   const year = new Date().getFullYear()
 
   return (
-    <footer className="border-t border-gray-200 dark:border-gray-800
+    <footer className="print:hidden border-t border-gray-200 dark:border-gray-800
                        bg-gray-100 dark:bg-gray-900
                        text-gray-700 dark:text-gray-300">
       <div className="container py-8 flex flex-col gap-6

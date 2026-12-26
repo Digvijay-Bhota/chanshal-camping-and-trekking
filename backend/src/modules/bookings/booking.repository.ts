@@ -255,13 +255,24 @@ export async function deleteBooking(id: number): Promise<boolean> {
   return (result.rowCount ?? 0) > 0
 }
 
-/** A user's booking, with the label of the price option it was made with (null when none). */
-export type UserBooking = Booking & { priceOptionLabel: string | null }
+/** A user's booking, with the label of the price option it was made with (null when none) and,
+ *  when money was taken for it, the gateway payment id and amount. */
+export type UserBooking = Booking & {
+  priceOptionLabel: string | null
+  providerPaymentId: string | null
+  amountPaid: number | null
+}
 
 export async function findBookingsByUserId(
   userId: number,
 ): Promise<UserBooking[]> {
-  const result = await pool.query<BookingRow & { price_option_label: string | null }>(
+  const result = await pool.query<
+    BookingRow & {
+      price_option_label: string | null
+      provider_payment_id: string | null
+      amount_paid: number | string | null
+    }
+  >(
     `
       SELECT
         b.id,
@@ -279,9 +290,19 @@ export async function findBookingsByUserId(
         b.capacity_units,
         b.created_at,
         b.updated_at,
-        o.label AS price_option_label
+        o.label AS price_option_label,
+        p.provider_payment_id,
+        p.amount AS amount_paid
       FROM bookings b
       LEFT JOIN property_price_options o ON o.id = b.price_option_id
+      LEFT JOIN LATERAL (
+        SELECT provider_payment_id, amount
+        FROM payments
+        WHERE booking_id = b.id
+          AND status IN ('captured', 'refund_pending', 'refund_failed', 'refunded')
+        ORDER BY id DESC
+        LIMIT 1
+      ) p ON TRUE
       WHERE b.user_id = $1
       ORDER BY b.id ASC
     `,
@@ -291,6 +312,8 @@ export async function findBookingsByUserId(
   return result.rows.map((row) => ({
     ...mapRowToBooking(row),
     priceOptionLabel: row.price_option_label ?? null,
+    providerPaymentId: row.provider_payment_id ?? null,
+    amountPaid: row.amount_paid === null ? null : Number(row.amount_paid),
   }))
 }
 

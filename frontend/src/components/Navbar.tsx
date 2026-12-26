@@ -122,12 +122,11 @@ function Navbar() {
 
   return (
     <nav
-      className={`fixed top-0 w-full z-50 transition-all
-      ${
-        scrolled
-          ? "bg-white/70 dark:bg-gray-900/70 backdrop-blur-lg shadow-lg"
-          : "bg-transparent"
-      }`}
+      // A near-solid background at every scroll position: the links must stay readable
+      // (WCAG AA) over the hero photo in both themes.
+      className={`fixed top-0 w-full z-50 transition-all print:hidden
+      bg-white/[0.97] dark:bg-gray-900/90 backdrop-blur-lg
+      ${scrolled ? "shadow-lg" : ""}`}
     >
       <div className="container flex justify-between items-center p-4
                       text-gray-900 dark:text-white">
@@ -258,7 +257,7 @@ function Navbar() {
 
         {/* MOBILE BUTTON */}
         <button
-          className="md:hidden"
+          className="md:hidden inline-flex min-h-[44px] min-w-[44px] items-center justify-center -my-2 -mr-2"
           onClick={() => setMobile(prev => !prev)}
           aria-label="Toggle menu"
         >
@@ -268,7 +267,12 @@ function Navbar() {
 
       {/* MOBILE MENU */}
       {mobile && (
-        <div className="md:hidden bg-white dark:bg-gray-900 p-4 space-y-3">
+        // One link per row, each at least 44px tall; scrolls if the screen is short.
+        <div
+          className="md:hidden flex max-h-[calc(100dvh-4rem)] flex-col overflow-y-auto bg-white px-4 pb-4
+                     text-gray-900 dark:bg-gray-900 dark:text-white
+                     [&>button]:min-h-[44px] [&>button]:w-full [&>button]:shrink-0 [&>button]:text-left"
+        >
 
           <button onClick={() => navigate("/")}>Home</button>
 
