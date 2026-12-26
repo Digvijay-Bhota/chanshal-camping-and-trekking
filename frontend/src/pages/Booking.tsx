@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import toast from "react-hot-toast"
 import { motion } from "framer-motion"
 import { useAuth } from "../context/AuthContext"
-import { MAX_STAY_NIGHTS, addDaysToDateString, todayInIndia } from "../utils/date"
+import { MAX_STAY_NIGHTS, addDaysToDateString, formatStayDate, todayInIndia } from "../utils/date"
 import { paymentFailureToast, paymentUnconfirmedToast } from "../utils/paymentToast"
 import { handleSessionExpired, isUnauthorized } from "../utils/sessionExpired"
 import ContactLinks from "../components/ContactLinks"
@@ -635,7 +635,7 @@ function Booking() {
 
                 <div>
                   <label htmlFor="booking-days" className="block text-sm font-semibold mb-1 text-gray-700 dark:text-gray-200">
-                    🗓 Duration (Days)
+                    🗓 Nights
                   </label>
                   <input
                     id="booking-days"
@@ -650,7 +650,7 @@ function Booking() {
                       })
                     }
                     className="w-full p-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:border-green-500 transition"
-                    placeholder="Days"
+                    placeholder="Nights"
                   />
                   {staysTooLong && (
                     <p className="mt-1 text-xs text-red-700 dark:text-red-400">
@@ -659,6 +659,13 @@ function Booking() {
                   )}
                 </div>
               </div>
+
+              {form.date && form.days >= 1 && form.days <= MAX_STAY_NIGHTS && Number.isInteger(form.days) && (
+                <p className="text-sm text-gray-700 dark:text-gray-200">
+                  Check-out:{" "}
+                  <span className="font-semibold">{formatStayDate(addDaysToDateString(form.date, form.days))}</span>
+                </p>
+              )}
 
               {/* 🔍 AVAILABILITY STATUS BADGE */}
               {(checkingAvailability || availability !== null) && (

@@ -6,6 +6,7 @@ import {
   whatsappEnquiryUrl,
   type EventInfo,
 } from "../config/events";
+import { todayInIndia } from "../utils/date";
 
 function VideoSlot({ videoId, title }: { videoId: string; title: string }) {
   const [playing, setPlaying] = useState(false);
@@ -85,11 +86,15 @@ function EventCard({ event }: { event: EventInfo }) {
 }
 
 function Events() {
+  const today = todayInIndia();
+  const upcoming = EVENTS.filter((event) => today <= event.date);
+  if (upcoming.length === 0) return null;
+
   return (
     <section id="events" className="container py-10 scroll-mt-16">
       <h2 className="mb-8 text-center text-3xl font-bold">Events</h2>
       <div className="grid gap-6 md:grid-cols-2">
-        {EVENTS.map((event) => (
+        {upcoming.map((event) => (
           <EventCard key={event.id} event={event} />
         ))}
       </div>

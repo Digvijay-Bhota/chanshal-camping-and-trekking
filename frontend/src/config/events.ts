@@ -10,6 +10,8 @@ export type EventInfo = {
   id: string
   name: string
   dateLabel: string
+  /** YYYY-MM-DD. The event is shown until the end of this day in India, then hidden. */
+  date: string
   blurb: string
   videoId?: string
 }
@@ -19,12 +21,14 @@ export const EVENTS: EventInfo[] = [
     id: "christmas-party",
     name: "Christmas Party",
     dateLabel: "24 December 2026",
+    date: "2026-12-24",
     blurb: "Details coming soon.",
   },
   {
     id: "new-year-party",
     name: "New Year Party",
     dateLabel: "31 December 2026",
+    date: "2026-12-31",
     blurb: "Details coming soon.",
     videoId: NEW_YEAR_VIDEO_ID,
   },

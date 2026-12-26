@@ -140,7 +140,7 @@ describe("Booking: a property with price options", () => {
     expect(total()).toBe("Total₹1,500")
     fireEvent.click(screen.getByRole("button", { name: "Increase Number of tents" }))
     expect(total()).toBe("Total₹3,000")
-    type(screen.getByLabelText(/Duration/), 2)
+    type(screen.getByLabelText(/Nights/), 2)
     expect(total()).toBe("Total₹6,000")
   })
 
@@ -264,12 +264,23 @@ describe("Booking: a property without price options is unchanged", () => {
     expect(screen.queryByRole("spinbutton", { name: "Guests" })).toBeNull()
   })
 
+  it("shows the check-out date for the chosen nights", async () => {
+    mockApi(BASE_CAMP)
+    await renderBooking()
+    expect(screen.queryByText(/Check-out:/)).toBeNull()
+    await chooseDate()
+    const checkOut = () => screen.getByText(/Check-out:/).textContent
+    expect(checkOut()).toBe("Check-out: 11 Jan 2099")
+    type(screen.getByLabelText("🗓 Nights"), 22)
+    expect(checkOut()).toBe("Check-out: 1 Feb 2099")
+  })
+
   it("prices by guests and nights as before, and sends no option fields", async () => {
     const api = mockApi(BASE_CAMP)
     await renderBooking()
     await chooseDate()
     type(screen.getByLabelText(/Number of Guests/), 2)
-    type(screen.getByLabelText(/Duration/), 3)
+    type(screen.getByLabelText(/Nights/), 3)
     expect(total()).toBe("Total₹ 6000")
 
     fireEvent.click(screen.getByRole("checkbox"))

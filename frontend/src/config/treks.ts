@@ -109,7 +109,7 @@ export const TREKS: Trek[] = [
   {
     slug: "churdhar",
     name: "Churdhar",
-    region: "Sirmaur district; the owner's route starts at Sarain village (Chaupal, Shimla district)",
+    region: "Sirmaur district; starts at Sarain village (Chaupal, Shimla district)",
     difficulty: "Easy to Moderate",
     duration: "2 days (2 to 3)",
     distance: "About 8 km one way from Sarain (about 16 km round trip). From the road head it is about 6 to 6.5 km one way.",
