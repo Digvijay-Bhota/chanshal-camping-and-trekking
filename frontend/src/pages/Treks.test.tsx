@@ -293,7 +293,7 @@ describe("owner-confirmed facts", () => {
     expect(quickFacts().Distance).toBe(
       "About 8 km one way from Sarain (about 16 km round trip). From the road head it is about 6 to 6.5 km one way.",
     )
-    expect(text).toContain("Sirmaur district; the owner's route starts at Sarain village (Chaupal, Shimla district)")
+    expect(text).toContain("Sirmaur district; starts at Sarain village (Chaupal, Shimla district)")
     expect(text).toContain(
       "Reach Sarain (Bijat Maharaj temple) and walk up through deodar forest toward the Shirgul temple area.",
     )
