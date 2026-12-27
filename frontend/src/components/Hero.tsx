@@ -11,10 +11,10 @@ function Hero() {
 
       {/* 🖼 BACKGROUND IMAGE */}
       <img
-        src="/images/hero/hero-valley.webp"
-        alt="Snow-capped mountain peaks above a forested valley"
+        src="/images/hero/hero-valley-trek.webp"
+        alt="Trekkers resting on a large rock in a green valley below snow-capped peaks"
         loading="eager"
-        className="absolute inset-0 w-full h-full object-cover scale-105"
+        className="absolute inset-0 w-full h-full object-cover object-[58%_center] scale-105"
       />
 
       {/* 🌑 GRADIENT OVERLAY */}
