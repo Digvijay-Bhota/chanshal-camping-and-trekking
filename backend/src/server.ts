@@ -24,6 +24,15 @@ import {
   setPriceOptionActive,
   deletePriceOption,
 } from "./modules/properties/price-option.repository"
+import {
+  findImagesByProperties,
+  findImagesForAdmin,
+  addPropertyImage,
+  updatePropertyImage,
+  reorderPropertyImages,
+  deletePropertyImage,
+  type ImageMutation,
+} from "./modules/properties/property-image.repository"
 import crypto from "crypto"
 import {
   createPaymentRecord,
@@ -836,6 +845,7 @@ app.get("/api/camps", async (_: Request, res: Response) => {
   try {
     const properties = await findAllProperties()
     const optionsByProperty = await findActivePriceOptionsByPropertyIds(properties.map(p => p.id))
+    const imagesByProperty = await findImagesByProperties(properties)
 
     const camps = properties.map(property => ({
       id: property.id,
@@ -845,7 +855,10 @@ app.get("/api/camps", async (_: Request, res: Response) => {
       propertyType: property.propertyType,
       location: property.location,
       rating: property.rating,
-      image: property.imageUrl,
+      // The first photo: the original one, or the first added one when there is no original.
+      image: imagesByProperty.get(property.id)?.[0]?.src ?? property.imageUrl,
+      // Ordered photos, the property's original photo first. Empty when it has none.
+      images: imagesByProperty.get(property.id) ?? [],
       timings: property.timings,
       contactPhone: property.contactPhone,
       // Active options, ordered by sort_order then id. Empty: the property uses its single price.
@@ -882,6 +895,7 @@ app.get("/api/camps/:id", async (req: Request, res: Response) => {
     }
 
     const optionsByProperty = await findActivePriceOptionsByPropertyIds([property.id])
+    const imagesByProperty = await findImagesByProperties([property])
 
     const camp = {
       id: property.id,
@@ -890,7 +904,8 @@ app.get("/api/camps/:id", async (req: Request, res: Response) => {
       priceBasis: property.priceBasis,
       location: property.location,
       rating: property.rating,
-      image: property.imageUrl,
+      image: imagesByProperty.get(property.id)?.[0]?.src ?? property.imageUrl,
+      images: imagesByProperty.get(property.id) ?? [],
       timings: property.timings,
       contactPhone: property.contactPhone,
       priceOptions: optionsByProperty.get(property.id) ?? [],
@@ -1336,6 +1351,7 @@ app.get(
       const dbBookings = await findBookingsByUserId(userId)
       const properties = await findAllPropertiesForAdmin()
       const propertiesMap = new Map(properties.map(p => [p.id, p]))
+      const imagesByProperty = await findImagesByProperties(properties)
 
       const today = todayInIndia()
 
@@ -1345,7 +1361,7 @@ app.get(
         const camp = property
           ? {
               name: property.name,
-              image: property.imageUrl || "",
+              image: imagesByProperty.get(property.id)?.[0]?.src ?? property.imageUrl ?? "",
               location: property.location,
             }
           : undefined
@@ -1777,7 +1793,10 @@ app.get(
   async (_: Request, res: Response) => {
     try {
       const properties = await findAllPropertiesForAdmin()
-      return res.status(200).json(properties)
+      const imagesByProperty = await findImagesByProperties(properties)
+      return res.status(200).json(
+        properties.map(p => ({ ...p, images: imagesByProperty.get(p.id) ?? [] })),
+      )
     } catch (error) {
       console.error("Failed to fetch admin properties:", error)
       return res.status(500).json({ message: "Failed to fetch properties" })
@@ -2171,6 +2190,134 @@ app.delete(
     } catch (error) {
       console.error("Failed to delete price option:", error)
       return res.status(500).json({ message: "Failed to delete price option" })
+    }
+  },
+)
+
+/* ---------- Property photos (admin) ----------
+   The property's original photo (imageUrl on the property) is always first and is changed
+   through the property itself. Photos added here follow it. There is no file upload: the admin
+   gives an https URL or a path under /images, validated in property-image.repository.ts. */
+
+function parseImageParams(
+  req: Request,
+  res: Response,
+  withImage: boolean,
+): { propertyId: number; imageId: number } | null {
+  const propertyId = Number(req.params.id)
+  if (!Number.isInteger(propertyId) || propertyId <= 0) {
+    res.status(400).json({ message: "Invalid property ID" })
+    return null
+  }
+  if (!withImage) return { propertyId, imageId: 0 }
+  const imageId = Number(req.params.imageId)
+  if (!Number.isInteger(imageId) || imageId <= 0) {
+    res.status(400).json({ message: "Invalid image ID" })
+    return null
+  }
+  return { propertyId, imageId }
+}
+
+function sendImageResult(res: Response, outcome: ImageMutation, okStatus: number, message: string) {
+  switch (outcome.status) {
+    case "success":
+      return res.status(okStatus).json({ message, image: outcome.image, images: outcome.images })
+    case "invalid":
+      return res.status(400).json({ message: outcome.error })
+    case "image_not_found":
+      return res.status(404).json({ message: "Image not found" })
+    default:
+      return res.status(404).json({ message: "Property not found" })
+  }
+}
+
+// 🖼️ LIST IMAGES OF A PROPERTY (ADMIN) - original photo first (id null), then added photos
+app.get(
+  "/api/admin/properties/:id/images",
+  requireAuth,
+  requireAdmin,
+  async (req: Request, res: Response) => {
+    const params = parseImageParams(req, res, false)
+    if (!params) return
+    try {
+      const images = await findImagesForAdmin(params.propertyId)
+      if (!images) return res.status(404).json({ message: "Property not found" })
+      return res.status(200).json(images)
+    } catch (error) {
+      console.error("Failed to fetch property images:", error)
+      return res.status(500).json({ message: "Failed to fetch images" })
+    }
+  },
+)
+
+// 🖼️ ADD IMAGE (ADMIN) - body { imageUrl, altText? }; goes last
+app.post(
+  "/api/admin/properties/:id/images",
+  requireAuth,
+  requireAdmin,
+  async (req: Request, res: Response) => {
+    const params = parseImageParams(req, res, false)
+    if (!params) return
+    try {
+      const outcome = await addPropertyImage(params.propertyId, req.body ?? {})
+      return sendImageResult(res, outcome, 201, "Image added")
+    } catch (error) {
+      console.error("Failed to add property image:", error)
+      return res.status(500).json({ message: "Failed to add image" })
+    }
+  },
+)
+
+// 🖼️ REORDER IMAGES (ADMIN) - body { imageIds: [...] }, every added photo exactly once
+app.put(
+  "/api/admin/properties/:id/images/order",
+  requireAuth,
+  requireAdmin,
+  async (req: Request, res: Response) => {
+    const params = parseImageParams(req, res, false)
+    if (!params) return
+    try {
+      const outcome = await reorderPropertyImages(params.propertyId, req.body?.imageIds)
+      return sendImageResult(res, outcome, 200, "Images reordered")
+    } catch (error) {
+      console.error("Failed to reorder property images:", error)
+      return res.status(500).json({ message: "Failed to reorder images" })
+    }
+  },
+)
+
+// 🖼️ UPDATE IMAGE (ADMIN) - body { altText?, imageUrl? }
+app.patch(
+  "/api/admin/properties/:id/images/:imageId",
+  requireAuth,
+  requireAdmin,
+  async (req: Request, res: Response) => {
+    const params = parseImageParams(req, res, true)
+    if (!params) return
+    try {
+      const outcome = await updatePropertyImage(params.propertyId, params.imageId, req.body ?? {})
+      return sendImageResult(res, outcome, 200, "Image updated")
+    } catch (error) {
+      console.error("Failed to update property image:", error)
+      return res.status(500).json({ message: "Failed to update image" })
+    }
+  },
+)
+
+// 🖼️ DELETE IMAGE (ADMIN) - removes the row only; the file or URL itself is not touched
+app.delete(
+  "/api/admin/properties/:id/images/:imageId",
+  requireAuth,
+  requireAdmin,
+  async (req: Request, res: Response) => {
+    const params = parseImageParams(req, res, true)
+    if (!params) return
+    try {
+      const outcome = await deletePropertyImage(params.propertyId, params.imageId)
+      return sendImageResult(res, outcome, 200, "Image deleted")
+    } catch (error) {
+      console.error("Failed to delete property image:", error)
+      return res.status(500).json({ message: "Failed to delete image" })
     }
   },
 )

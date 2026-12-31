@@ -870,6 +870,24 @@ describe("Home cards: price options and missing photos", () => {
     }
   });
 
+  it("shows only the first photo on a card, even when the property has a whole gallery", async () => {
+    mockCamps([
+      {
+        ...camp(1, "Gallery Camp"),
+        images: [
+          { id: null, src: "/images/test.webp", alt: "Gallery Camp", sortOrder: 0 },
+          { id: 5, src: "/images/second.webp", alt: "Second", sortOrder: 1 },
+          { id: 6, src: "/images/third.webp", alt: "Third", sortOrder: 2 },
+        ],
+      },
+    ]);
+    await renderHome();
+
+    const images = within(card("Gallery Camp")).getAllByRole("img");
+    expect(images).toHaveLength(1);
+    expect(images[0].getAttribute("src")).toBe("/images/test.webp");
+  });
+
   it("shows a neutral Photos coming soon tile, and no image, when there is no image URL", async () => {
     mockCamps([
       { ...camp(1, "No Photo Camp"), image: null },

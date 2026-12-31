@@ -346,6 +346,117 @@ describe("Booking: property info and photo", () => {
     expect(document.querySelector("img")).toBeNull()
   })
 
+  describe("photo gallery", () => {
+    const IMAGES = [
+      { id: null, src: "/images/main.webp", alt: "River Tents", sortOrder: 0 },
+      { id: 5, src: "/images/second.webp", alt: "Tents in the snow", sortOrder: 1 },
+      { id: 6, src: "https://cdn.example.com/third.jpg", alt: "Dining tent", sortOrder: 2 },
+    ]
+    const withImages = { ...BASE_CAMP, image: "/images/main.webp", images: IMAGES }
+    const gallery = () => screen.getByRole("region", { name: "River Tents photo gallery" })
+    const dialog = () => screen.getByRole("dialog", { name: "River Tents photos" })
+
+    it("shows the first photo big, a lazy thumbnail per photo, and alt text on every image", async () => {
+      mockApi(withImages)
+      await renderBooking()
+
+      const images = within(gallery()).getAllByRole("img") as HTMLImageElement[]
+      // main photo + 3 thumbnails
+      expect(images).toHaveLength(4)
+      expect(images[0].getAttribute("src")).toBe("/images/main.webp")
+      expect(images.slice(1).map(i => i.getAttribute("src"))).toEqual(IMAGES.map(i => i.src))
+      expect(images.slice(1).every(i => i.getAttribute("loading") === "lazy")).toBe(true)
+      expect(images.map(i => i.getAttribute("alt"))).toEqual(["River Tents", ...IMAGES.map(i => i.alt)])
+      for (const img of document.querySelectorAll("img")) {
+        expect((img.getAttribute("alt") ?? "").trim()).not.toBe("")
+      }
+    })
+
+    it("reserves the main photo's box with a fixed aspect ratio, so the page does not jump", async () => {
+      mockApi(withImages)
+      await renderBooking()
+      const opener = within(gallery()).getByRole("button", { name: /Open photo 1 full screen/ })
+      expect(opener.className).toContain("aspect-[4/3]")
+      expect(opener.className).toContain("w-full")
+    })
+
+    it("a thumbnail changes the main photo", async () => {
+      mockApi(withImages)
+      await renderBooking()
+      fireEvent.click(within(gallery()).getByRole("button", { name: "Show photo 2 of 3" }))
+      const opener = within(gallery()).getByRole("button", { name: /Open photo 2 full screen: Tents in the snow/ })
+      expect(within(opener).getByRole("img").getAttribute("src")).toBe("/images/second.webp")
+    })
+
+    it("opens full screen, steps with the buttons and the arrow keys, and closes with Escape", async () => {
+      mockApi(withImages)
+      await renderBooking()
+      fireEvent.click(within(gallery()).getByRole("button", { name: /Open photo 1 full screen/ }))
+
+      expect(within(dialog()).getByText("1 of 3")).toBeTruthy()
+      expect(within(dialog()).getByRole("img").getAttribute("alt")).toBe("River Tents")
+
+      fireEvent.click(within(dialog()).getByRole("button", { name: "Next photo" }))
+      expect(within(dialog()).getByText("2 of 3")).toBeTruthy()
+      expect(within(dialog()).getByRole("img").getAttribute("alt")).toBe("Tents in the snow")
+
+      fireEvent.keyDown(document, { key: "ArrowRight" })
+      expect(within(dialog()).getByRole("img").getAttribute("src")).toBe("https://cdn.example.com/third.jpg")
+      fireEvent.keyDown(document, { key: "ArrowRight" })
+      expect(within(dialog()).getByText("1 of 3")).toBeTruthy() // wraps around
+      fireEvent.keyDown(document, { key: "ArrowLeft" })
+      expect(within(dialog()).getByText("3 of 3")).toBeTruthy()
+
+      fireEvent.keyDown(document, { key: "Escape" })
+      expect(screen.queryByRole("dialog")).toBeNull()
+    })
+
+    it("swipes between photos in the full-screen view", async () => {
+      mockApi(withImages)
+      await renderBooking()
+      fireEvent.click(within(gallery()).getByRole("button", { name: /Open photo 1 full screen/ }))
+
+      const swipe = (fromX: number, toX: number) => {
+        fireEvent.touchStart(dialog(), { touches: [{ clientX: fromX, clientY: 100 }] })
+        fireEvent.touchEnd(dialog(), { changedTouches: [{ clientX: toX, clientY: 105 }] })
+      }
+      swipe(300, 100) // finger moves left: next photo
+      expect(within(dialog()).getByText("2 of 3")).toBeTruthy()
+      swipe(100, 300) // finger moves right: previous photo
+      expect(within(dialog()).getByText("1 of 3")).toBeTruthy()
+      swipe(200, 180) // too short to count
+      expect(within(dialog()).getByText("1 of 3")).toBeTruthy()
+    })
+
+    it("an older API without images still shows the single photo, with the property name as alt", async () => {
+      mockApi(BASE_CAMP)
+      await renderBooking()
+      const main = within(gallery()).getAllByRole("img")[0]
+      expect(main.getAttribute("src")).toBe("/images/test.webp")
+      expect(main.getAttribute("alt")).toBe("River Tents")
+      // One photo: no row of thumbnails.
+      expect(within(gallery()).queryByRole("list")).toBeNull()
+    })
+
+    it("falls back to the single image when images is empty, and fills in a missing alt", async () => {
+      mockApi({ ...BASE_CAMP, images: [] })
+      await renderBooking()
+      expect(within(gallery()).getAllByRole("img")[0].getAttribute("src")).toBe("/images/test.webp")
+
+      cleanup()
+      mockApi({ ...BASE_CAMP, images: [{ id: null, src: "/images/a.webp", alt: "  ", sortOrder: 0 }] })
+      await renderBooking()
+      expect(within(gallery()).getAllByRole("img")[0].getAttribute("alt")).toBe("River Tents")
+    })
+
+    it("shows Photos coming soon when there are no photos at all", async () => {
+      mockApi({ ...BASE_CAMP, image: null, images: [] })
+      await renderBooking()
+      expect(screen.getByText("Photos coming soon")).toBeTruthy()
+      expect(document.querySelector("img")).toBeNull()
+    })
+  })
+
   it("no longer marks prices as samples", async () => {
     mockApi({ ...BASE_CAMP, priceOptions: [SHARED_TENT] })
     await renderBooking()

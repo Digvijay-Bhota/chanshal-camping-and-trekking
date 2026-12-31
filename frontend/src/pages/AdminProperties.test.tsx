@@ -41,6 +41,7 @@ function mockApi(properties: unknown[]) {
       if (url.endsWith("/api/admin/properties") && method === "GET") {
         return { ok: true, status: 200, json: async () => properties }
       }
+      if (url.endsWith("/images")) return { ok: true, status: 200, json: async () => [] }
       if (url.endsWith("/price-options")) return { ok: true, status: 200, json: async () => [] }
       if (method === "POST") return { ok: true, status: 201, json: async () => ({ message: "Created" }) }
       return { ok: true, status: 200, json: async () => ({ message: "Updated" }) }
@@ -88,6 +89,15 @@ describe("admin property forms: Image URL, Timings, Contact phone", () => {
     expect((within(form).getByLabelText("Image URL") as HTMLInputElement).value).toBe("https://example.com/tents.webp")
     expect((within(form).getByLabelText("Timings") as HTMLTextAreaElement).value).toBe("Check-in 2 pm")
     expect((within(form).getByLabelText("Contact phone") as HTMLInputElement).value).toBe(FAKE_PHONE)
+  })
+
+  it("has a Photos section in the edit form that loads this property's photos", async () => {
+    const api = mockApi([property()])
+    await openEdit()
+    expect(await screen.findByRole("heading", { name: "Photos" })).toBeTruthy()
+    expect(await screen.findByText(/No photos yet/)).toBeTruthy()
+    expect(screen.getByRole("form", { name: "Add photo" })).toBeTruthy()
+    expect(api.writes()).toHaveLength(0)
   })
 
   it("sends timings and contactPhone when creating", async () => {
