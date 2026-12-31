@@ -82,8 +82,8 @@ describe("trek data", () => {
     expect([...used].sort()).toEqual([...PHOTO_FILES].sort())
   })
 
-  it("has no photos yet for two treks, and alt text on every photo", () => {
-    expect(TREKS.filter((t) => !t.photos).map((t) => t.slug)).toEqual(["buran-ghati", "kanasar-lake"])
+  it("has photos for every trek, and alt text on every photo", () => {
+    expect(TREKS.filter((t) => !t.photos).map((t) => t.slug)).toEqual([])
     for (const photo of TREKS.flatMap((t) => t.photos ?? [])) expect(photo.alt.length).toBeGreaterThan(10)
   })
 
@@ -117,19 +117,19 @@ describe("/treks list", () => {
     expect(links.map((a) => a.getAttribute("href"))).toEqual(SLUGS.map((slug) => `/treks/${slug}`))
   })
 
-  it("shows the cover photo, or Photos coming soon when there is none", () => {
+  it("shows the cover photo of each trek, or Photos coming soon when there is none", () => {
     renderAt("/treks")
     expect(screen.getAllByRole("img").map((img) => img.getAttribute("src"))).toEqual(
       TREKS.flatMap((t) => (t.photos ? [t.photos[0].src] : [])),
     )
-    expect(screen.getAllByText("Photos coming soon")).toHaveLength(TREKS.filter((t) => !t.photos).length)
+    expect(screen.queryAllByText("Photos coming soon")).toHaveLength(TREKS.filter((t) => !t.photos).length)
   })
 
   it("uses a compact header without a photo and a taller one with it", () => {
     const { container } = render(
       <MemoryRouter>
         <TrekCard trek={trekOf("churdhar")} />
-        <TrekCard trek={trekOf("buran-ghati")} />
+        <TrekCard trek={{ ...trekOf("buran-ghati"), photos: undefined }} />
       </MemoryRouter>,
     )
     expect(container.querySelector("img")!.className).toContain("h-40")
@@ -431,10 +431,10 @@ describe("trek gallery", () => {
     expect(document.activeElement).toBe(previous)
   })
 
-  it("is not shown for a trek without photos", () => {
+  it("is shown for Buran Ghati and Kanasar Lake, which now have photos", () => {
     renderAt("/treks/buran-ghati")
-    expect(screen.queryByRole("region", { name: /photo gallery/ })).toBeNull()
-    expect(screen.getByText("Photos coming soon")).toBeTruthy()
+    expect(screen.getByRole("region", { name: /photo gallery/ })).toBeTruthy()
+    expect(screen.queryByText("Photos coming soon")).toBeNull()
   })
 })
 
