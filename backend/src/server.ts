@@ -1753,7 +1753,9 @@ app.get(
       const booking = await findBookingById(id)
       if (!booking) return res.status(404).json({ message: "Booking not found" })
 
-      const user = await findUserById(booking.userId)
+      const foundUser = await findUserById(booking.userId)
+      // Never send the password hash to the browser, not even to an admin.
+      const user = foundUser ? { ...foundUser, passwordHash: undefined } : foundUser
       const camp = booking.propertyId === null ? null : await findPropertyById(booking.propertyId)
       const trek = booking.trekBatchId === null ? null : await findTrekOfBatch(booking.trekBatchId)
 

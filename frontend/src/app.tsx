@@ -1,6 +1,6 @@
 import { Routes, Route, Navigate, useLocation } from "react-router-dom"
 import { AnimatePresence } from "framer-motion"
-import { useEffect } from "react"
+import { Suspense, lazy, useEffect } from "react"
 
 import Navbar from "./components/Navbar"
 import Footer from "./components/Footer"
@@ -8,23 +8,26 @@ import WhatsAppButton from "./components/WhatsAppButton"
 import PageWrapper from "./components/PageWrapper"
 import ProtectedRoute from "./components/ProtectedRoute"
 import AdminRoute from "./components/AdminRoute"
+import PageLoading from "./components/PageLoading"
 
 import Home from "./pages/Home"
-import Treks from "./pages/Treks"
-import TrekDetail from "./pages/TrekDetail"
-import Booking from "./pages/Booking"
-import MyBookings from "./pages/MyBookings"
-import Login from "./pages/Login"
-import ChangePassword from "./pages/ChangePassword"
-import AdminDashboard from "./pages/AdminDashboard"
-import AdminProperties from "./pages/AdminProperties"
-import AdminTreks from "./pages/AdminTreks"
-import PaymentSuccess from "./pages/PaymentSuccess"
-import Receipt from "./pages/Receipt"
-import RefundPolicy from "./pages/RefundPolicy"
-import Terms from "./pages/Terms"
-import Privacy from "./pages/Privacy"
-import Contact from "./pages/Contact"
+
+// Every page except Home loads on demand, so the first visit downloads less code.
+const Treks = lazy(() => import("./pages/Treks"))
+const TrekDetail = lazy(() => import("./pages/TrekDetail"))
+const Booking = lazy(() => import("./pages/Booking"))
+const MyBookings = lazy(() => import("./pages/MyBookings"))
+const Login = lazy(() => import("./pages/Login"))
+const ChangePassword = lazy(() => import("./pages/ChangePassword"))
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"))
+const AdminProperties = lazy(() => import("./pages/AdminProperties"))
+const AdminTreks = lazy(() => import("./pages/AdminTreks"))
+const PaymentSuccess = lazy(() => import("./pages/PaymentSuccess"))
+const Receipt = lazy(() => import("./pages/Receipt"))
+const RefundPolicy = lazy(() => import("./pages/RefundPolicy"))
+const Terms = lazy(() => import("./pages/Terms"))
+const Privacy = lazy(() => import("./pages/Privacy"))
+const Contact = lazy(() => import("./pages/Contact"))
 
 /* ================= SCROLL TO TOP ================= */
 
@@ -66,7 +69,9 @@ function App() {
             path="/treks"
             element={
               <PageWrapper>
-                <Treks />
+                <Suspense fallback={<PageLoading />}>
+                  <Treks />
+                </Suspense>
               </PageWrapper>
             }
           />
@@ -74,7 +79,9 @@ function App() {
             path="/treks/:slug"
             element={
               <PageWrapper>
-                <TrekDetail />
+                <Suspense fallback={<PageLoading />}>
+                  <TrekDetail />
+                </Suspense>
               </PageWrapper>
             }
           />
@@ -84,7 +91,9 @@ function App() {
             path="/booking/:id"
             element={
               <PageWrapper>
-                <Booking />
+                <Suspense fallback={<PageLoading />}>
+                  <Booking />
+                </Suspense>
               </PageWrapper>
             }
           />
@@ -95,7 +104,9 @@ function App() {
             element={
               <ProtectedRoute>
                 <PageWrapper>
+                  <Suspense fallback={<PageLoading />}>
                   <MyBookings />
+                </Suspense>
                 </PageWrapper>
               </ProtectedRoute>
             }
@@ -107,7 +118,9 @@ function App() {
             element={
               <ProtectedRoute>
                 <PageWrapper>
+                  <Suspense fallback={<PageLoading />}>
                   <ChangePassword />
+                </Suspense>
                 </PageWrapper>
               </ProtectedRoute>
             }
@@ -119,7 +132,9 @@ function App() {
             element={
               <ProtectedRoute>
                 <PageWrapper>
+                  <Suspense fallback={<PageLoading />}>
                   <PaymentSuccess />
+                </Suspense>
                 </PageWrapper>
               </ProtectedRoute>
             }
@@ -131,7 +146,9 @@ function App() {
             element={
               <ProtectedRoute>
                 <PageWrapper>
+                  <Suspense fallback={<PageLoading />}>
                   <Receipt />
+                </Suspense>
                 </PageWrapper>
               </ProtectedRoute>
             }
@@ -142,7 +159,9 @@ function App() {
             path="/login"
             element={
               <PageWrapper>
-                <Login />
+                <Suspense fallback={<PageLoading />}>
+                  <Login />
+                </Suspense>
               </PageWrapper>
             }
           />
@@ -153,7 +172,9 @@ function App() {
             element={
               <AdminRoute>
                 <PageWrapper>
+                  <Suspense fallback={<PageLoading />}>
                   <AdminDashboard />
+                </Suspense>
                 </PageWrapper>
               </AdminRoute>
             }
@@ -165,7 +186,9 @@ function App() {
             element={
               <AdminRoute>
                 <PageWrapper>
+                  <Suspense fallback={<PageLoading />}>
                   <AdminProperties />
+                </Suspense>
                 </PageWrapper>
               </AdminRoute>
             }
@@ -177,7 +200,9 @@ function App() {
             element={
               <AdminRoute>
                 <PageWrapper>
-                  <AdminTreks />
+                  <Suspense fallback={<PageLoading />}>
+                    <AdminTreks />
+                  </Suspense>
                 </PageWrapper>
               </AdminRoute>
             }
@@ -188,7 +213,9 @@ function App() {
             path="/cancellation-policy"
             element={
               <PageWrapper>
-                <RefundPolicy />
+                <Suspense fallback={<PageLoading />}>
+                  <RefundPolicy />
+                </Suspense>
               </PageWrapper>
             }
           />
@@ -196,7 +223,9 @@ function App() {
             path="/terms"
             element={
               <PageWrapper>
-                <Terms />
+                <Suspense fallback={<PageLoading />}>
+                  <Terms />
+                </Suspense>
               </PageWrapper>
             }
           />
@@ -204,7 +233,9 @@ function App() {
             path="/privacy"
             element={
               <PageWrapper>
-                <Privacy />
+                <Suspense fallback={<PageLoading />}>
+                  <Privacy />
+                </Suspense>
               </PageWrapper>
             }
           />
@@ -213,7 +244,9 @@ function App() {
             path="/contact"
             element={
               <PageWrapper>
-                <Contact />
+                <Suspense fallback={<PageLoading />}>
+                  <Contact />
+                </Suspense>
               </PageWrapper>
             }
           />

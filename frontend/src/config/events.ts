@@ -34,6 +34,11 @@ export const EVENTS: EventInfo[] = [
   },
 ]
 
+/** Events that have not passed yet, judged by today's date in India. */
+export function upcomingEvents(today: string): EventInfo[] {
+  return EVENTS.filter((event) => today <= event.date)
+}
+
 export const EVENT_PRICE_LABEL = "₹1,500 per person"
 
 export function whatsappEnquiryUrl(event: Pick<EventInfo, "name" | "dateLabel">): string {

@@ -208,12 +208,12 @@ function PaymentSuccess() {
 
               <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-gray-900/40 border border-gray-200 dark:border-gray-700/60">
                 <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1 mb-1">
-                  <Users size={14} /> {booking.trek ? "People" : "Guests & Duration"}
+                  <Users size={14} /> {booking.trek ? "People" : "Guests & Nights"}
                 </span>
                 <span className="font-bold text-gray-900 dark:text-white text-base">
                   {booking.trek
                     ? `${booking.people} ${booking.people === 1 ? "Person" : "People"}`
-                    : `${booking.people} ${booking.people === 1 ? "Guest" : "Guests"} · ${booking.days} ${booking.days === 1 ? "Day" : "Days"}`}
+                    : `${booking.people} ${booking.people === 1 ? "Guest" : "Guests"} · ${booking.days} ${booking.days === 1 ? "Night" : "Nights"}`}
                 </span>
               </div>
             </div>
