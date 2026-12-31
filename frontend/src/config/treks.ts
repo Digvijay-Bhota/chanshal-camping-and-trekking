@@ -158,7 +158,7 @@ export const TREKS: Trek[] = [
     distance: "About 22 km",
     maxAltitude: "About 4,500 m (14,760 ft)",
     bestSeason:
-      "Late June, September and October. The pass road is open about May to November and snowed in otherwise.",
+      "Late June, September and October. The pass road is open about May to November and snowed in otherwise. Dates depend on snow. Message us on WhatsApp to plan early.",
     intro: [
       "Chanshal Pass is the crossing between the Rohru side of the Pabbar Valley and remote Dodra-Kwar. It is one of the quiet, offbeat treks near Shimla.",
       "The trek starts at Larot village, with open alpine meadows such as Litham Thach and wide Himalayan views.",
@@ -199,7 +199,7 @@ export const TREKS: Trek[] = [
     duration: "6 days, Shimla to Shimla",
     distance: "About 32 km",
     maxAltitude: "About 4,200 m (13,900 ft)",
-    bestSeason: "May to June and September to October. Guides also go from mid-April to mid-October.",
+    bestSeason: "May to June and September to October. Guides also go from mid-April to mid-October. Dates depend on snow. Message us on WhatsApp to plan early.",
     intro: [
       "Chandranahan is a sacred alpine lake reached from Janglik in the Pabbar Valley, near Rohru. It is the source of the Pabbar river and is frozen most of the year.",
       "The trek takes in the Dayara Thach and Litham Thach meadows and the Chandranahan waterfall, and it stays uncrowded.",
@@ -237,7 +237,7 @@ export const TREKS: Trek[] = [
     duration: "7 days",
     distance: "About 38 km",
     maxAltitude: "4,572 m (15,000 ft)",
-    bestSeason: "May to June and September to October.",
+    bestSeason: "May to June and September to October. Dates depend on snow. Message us on WhatsApp to plan early.",
     intro: [
       "Buran Ghati is a pass crossing from Janglik in Shimla's Pabbar Valley to Barua in Kinnaur, with an ice wall as part of the challenge.",
       "Chandranahan Lake is on the route, along with the Dayara and Litham meadows.",
@@ -266,7 +266,7 @@ export const TREKS: Trek[] = [
     duration: "7 days",
     distance: "About 44 km",
     maxAltitude: "4,650 m (15,250 ft)",
-    bestSeason: "Best in May to June and September to October. Heavy snow closes it from November to April.",
+    bestSeason: "Best in May to June and September to October. Heavy snow closes it from November to April. Dates depend on snow. Message us on WhatsApp to plan early.",
     intro: [
       "The Rupin Pass trek starts at Jiskun in Himachal and ends at Sangla in Kinnaur; an older route starts from Dhaula in Uttarakhand. Along the way are hanging villages, the Rati Pheri meadow, snow bridges and the pass crossing.",
       "The Upper Waterfall camp looks out on the three-stage Rupin waterfall, and the trek has views of the Kinner Kailash range.",
@@ -306,7 +306,7 @@ export const TREKS: Trek[] = [
     difficulty: "Difficult",
     duration: "About 7 days round trip (allow at least a week)",
     maxAltitude: "About 4,300 m",
-    bestSeason: "Summer. Not possible in winter snow or in the monsoon.",
+    bestSeason: "Summer. Not possible in winter snow or in the monsoon. Dates depend on snow. Message us on WhatsApp to plan early.",
     intro: [
       "Bharadsar Lake is a remote high lake in the Dodra-Kwar area. The climb is very steep, with peaks one after another, and the first peak is Bisting Top.",
     ],
@@ -322,7 +322,7 @@ export const TREKS: Trek[] = [
     name: "Kanasar Lake",
     difficulty: "Difficult",
     maxAltitude: "About 4,400 to 4,600 m (guides differ)",
-    bestSeason: "May to June and September to October",
+    bestSeason: "May to June and September to October. Dates depend on snow. Message us on WhatsApp to plan early.",
     intro: [
       "Kanasar Lake is a remote lake about a kilometre across, with small islands and thin ice even in mid-June. Expect steep slopes and deep snow, and note that bears have been seen.",
     ],
