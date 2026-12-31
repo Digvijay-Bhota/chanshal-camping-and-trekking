@@ -67,3 +67,18 @@ describe("Admin bookings list: what was booked", () => {
     expect(screen.queryByTestId("booked-option")).toBeNull()
   })
 })
+
+describe("Admin bookings list: trek bookings", () => {
+  it("shows the trek and its start date without a check-out or a property location", async () => {
+    await renderDashboard([
+      booking(1, {
+        propertyId: null,
+        trek: { slug: "churdhar", name: "Churdhar", batchId: 4 },
+        camp: { id: null, name: "Churdhar", location: "", price: 4500, rating: 0, image: null },
+      }),
+    ])
+    expect(screen.getByText("Churdhar")).toBeTruthy()
+    expect(screen.getByText("2027-02-10").nextElementSibling!.textContent).toBe("Trek start")
+    expect(screen.queryByText(/2027-02-11/)).toBeNull()
+  })
+})

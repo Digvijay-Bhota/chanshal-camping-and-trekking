@@ -1,7 +1,9 @@
 // Treks section data. Edit here only.
 //
-// Treks are information pages with a WhatsApp enquiry. They have no price, dates, seats or online
-// booking, so do not add any here.
+// Treks are information pages with a WhatsApp enquiry. A trek with `onlineBooking` can also be
+// booked and paid online on the dates the owner opens in Admin > Manage Treks; dates, prices and
+// seats come only from the server, so do not add any here. Those treks must also be listed in
+// backend/src/modules/treks/trek-catalog.ts (a backend test compares the two).
 //
 // Facts are approximate, from public trek guides and the owner, and every trek page says so. Every fact
 // field is optional: leave one out and the site hides that fact or section completely. Never fill
@@ -62,6 +64,8 @@ export type Trek = {
   notice?: string
   photos?: TrekPhoto[]
   stayPropertyName?: string
+  /** Can be booked and paid online. Leave out for an enquiry-only trek. */
+  onlineBooking?: boolean
 }
 
 // Each entry is the alt text, or { alt, credit } for a photo that is not the owner's own.
@@ -109,6 +113,7 @@ export const TREKS: Trek[] = [
   {
     slug: "churdhar",
     name: "Churdhar",
+    onlineBooking: true,
     region: "Sirmaur district; starts at Sarain village (Chaupal, Shimla district)",
     difficulty: "Easy to Moderate",
     duration: "2 days (2 to 3)",
@@ -146,6 +151,7 @@ export const TREKS: Trek[] = [
   {
     slug: "chanshal-pass",
     name: "Chanshal Pass",
+    onlineBooking: true,
     region: "Pabbar Valley, Shimla district (Rohru side to Dodra-Kwar)",
     difficulty: "Moderate",
     duration: "4 days",
@@ -186,6 +192,7 @@ export const TREKS: Trek[] = [
   {
     slug: "chandranahan-lake",
     name: "Chandranahan Lake",
+    onlineBooking: true,
     region: "Janglik, Pabbar Valley, near Rohru, Shimla district",
     difficulty: "Moderate",
     duration: "6 days, Shimla to Shimla",
@@ -223,6 +230,7 @@ export const TREKS: Trek[] = [
   {
     slug: "buran-ghati",
     name: "Buran Ghati",
+    onlineBooking: true,
     region: "Janglik, Pabbar Valley (Shimla) to Barua, Kinnaur",
     difficulty: "Moderate to Difficult",
     duration: "7 days",
@@ -251,6 +259,7 @@ export const TREKS: Trek[] = [
   {
     slug: "rupin-pass",
     name: "Rupin Pass",
+    onlineBooking: true,
     region: "Jiskun (Himachal) to Sangla (Kinnaur)",
     difficulty: "Moderate to Difficult",
     duration: "7 days",

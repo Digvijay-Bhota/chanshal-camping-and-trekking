@@ -18,6 +18,7 @@ import Login from "./pages/Login"
 import ChangePassword from "./pages/ChangePassword"
 import AdminDashboard from "./pages/AdminDashboard"
 import AdminProperties from "./pages/AdminProperties"
+import AdminTreks from "./pages/AdminTreks"
 import PaymentSuccess from "./pages/PaymentSuccess"
 import Receipt from "./pages/Receipt"
 import RefundPolicy from "./pages/RefundPolicy"
@@ -60,7 +61,7 @@ function App() {
             }
           />
 
-          {/* 🥾 TREKS (information only, enquiry via WhatsApp) */}
+          {/* 🥾 TREKS (information, enquiry via WhatsApp, online booking for some) */}
           <Route
             path="/treks"
             element={
@@ -165,6 +166,18 @@ function App() {
               <AdminRoute>
                 <PageWrapper>
                   <AdminProperties />
+                </PageWrapper>
+              </AdminRoute>
+            }
+          />
+
+          {/* 🥾 ADMIN TREK BATCHES */}
+          <Route
+            path="/admin/treks"
+            element={
+              <AdminRoute>
+                <PageWrapper>
+                  <AdminTreks />
                 </PageWrapper>
               </AdminRoute>
             }

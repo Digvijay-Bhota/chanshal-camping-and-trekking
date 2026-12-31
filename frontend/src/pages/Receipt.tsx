@@ -24,6 +24,8 @@ type ReceiptBooking = {
   paymentId?: string | null
   amountPaid?: number | null
   camp?: { name: string }
+  /** Set for a trek booking, which has a start date and people but no nights or check-out. */
+  trek?: { name: string; startDate: string } | null
 }
 
 const STATUS_TEXT: Record<string, string> = {
@@ -79,12 +81,20 @@ function Receipt() {
     ? [
         ["Booking ID", `#${booking.id}`],
         ["Guest name", booking.name],
-        ["Stay", booking.camp?.name ?? "Not available"],
-        ["Guests", String(booking.people)],
-        ...(rooms ? [["Rooms", String(rooms)] as [string, string]] : []),
-        ["Check-in", formatStayDate(booking.date)],
-        ["Check-out", formatStayDate(booking.checkOut ?? addDaysToDateString(booking.date, booking.days))],
-        ["Nights", String(booking.days)],
+        ...(booking.trek
+          ? ([
+              ["Trek", booking.trek.name],
+              ["Start date", formatStayDate(booking.trek.startDate)],
+              ["People", String(booking.people)],
+            ] as [string, string][])
+          : ([
+              ["Stay", booking.camp?.name ?? "Not available"],
+              ["Guests", String(booking.people)],
+              ...(rooms ? [["Rooms", String(rooms)]] : []),
+              ["Check-in", formatStayDate(booking.date)],
+              ["Check-out", formatStayDate(booking.checkOut ?? addDaysToDateString(booking.date, booking.days))],
+              ["Nights", String(booking.days)],
+            ] as [string, string][])),
         ["Amount paid", formatRupees(booking.amountPaid ?? booking.total)],
         ["Payment ID", booking.paymentId ?? "Not available"],
         [

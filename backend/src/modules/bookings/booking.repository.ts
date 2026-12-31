@@ -1,3 +1,4 @@
+import type { PoolClient } from "pg"
 import { pool } from "../../db"
 import { nightsBetween } from "./stay-dates"
 import { getPeakNightlyGuests } from "../availability/occupancy"
@@ -8,11 +9,13 @@ import {
   isUnitLabel,
   quoteOptionStay,
 } from "../properties/pricing"
+import { trekName } from "../treks/trek-catalog"
 
 export type Booking = {
   id: number
   userId: number
-  propertyId: number
+  /** The property of a stay; null for a trek booking. */
+  propertyId: number | null
   checkIn: string
   checkOut: string
   guests: number
@@ -27,6 +30,8 @@ export type Booking = {
   quantity: number | null
   /** Capacity held per night; null means "guests" (see occupancy.ts). */
   capacityUnits: number | null
+  /** The batch of a trek booking (checkIn is its start date); null for a stay. */
+  trekBatchId: number | null
   createdAt?: Date
   updatedAt?: Date
 }
@@ -44,7 +49,7 @@ export type CreateBookingInput = {
 export type BookingRow = {
   id: number | string
   user_id: number | string
-  property_id: number | string
+  property_id: number | string | null
   check_in: string | Date
   check_out: string | Date
   guests: number | string
@@ -55,6 +60,7 @@ export type BookingRow = {
   price_option_id?: number | string | null
   quantity?: number | string | null
   capacity_units?: number | string | null
+  trek_batch_id?: number | string | null
   created_at?: Date | string | null
   updated_at?: Date | string | null
 }
@@ -76,11 +82,11 @@ function nullableNumber(value: number | string | null | undefined): number | nul
   return value === null || value === undefined ? null : Number(value)
 }
 
-function mapRowToBooking(row: BookingRow): Booking {
+export function mapRowToBooking(row: BookingRow): Booking {
   return {
     id: Number(row.id),
     userId: Number(row.user_id),
-    propertyId: Number(row.property_id),
+    propertyId: nullableNumber(row.property_id),
     checkIn: formatDate(row.check_in),
     checkOut: formatDate(row.check_out),
     guests: Number(row.guests),
@@ -91,6 +97,7 @@ function mapRowToBooking(row: BookingRow): Booking {
     priceOptionId: nullableNumber(row.price_option_id),
     quantity: nullableNumber(row.quantity),
     capacityUnits: nullableNumber(row.capacity_units),
+    trekBatchId: nullableNumber(row.trek_batch_id),
     createdAt: row.created_at ? new Date(row.created_at) : undefined,
     updatedAt: row.updated_at ? new Date(row.updated_at) : undefined,
   }
@@ -129,7 +136,7 @@ export async function expireStaleBookings(): Promise<number[]> {
 // Used before availability checks and booking creation (Render may be asleep, so the timed
 // sweep cannot be relied on). A failure here must not fail the request: at worst some
 // stale booking still holds capacity until the next successful run.
-async function expireStaleBookingsBeforeCheck(): Promise<void> {
+export async function expireStaleBookingsBeforeCheck(): Promise<void> {
   try {
     await expireStaleBookings()
   } catch (error) {
@@ -175,6 +182,7 @@ export async function createBooking(
         price_option_id,
         quantity,
         capacity_units,
+        trek_batch_id,
         created_at,
         updated_at
     `,
@@ -200,6 +208,7 @@ export async function findAllBookings(): Promise<Booking[]> {
       price_option_id,
       quantity,
       capacity_units,
+      trek_batch_id,
       created_at,
       updated_at
     FROM bookings
@@ -228,6 +237,7 @@ export async function findBookingById(
         price_option_id,
         quantity,
         capacity_units,
+        trek_batch_id,
         created_at,
         updated_at
       FROM bookings
@@ -255,10 +265,11 @@ export async function deleteBooking(id: number): Promise<boolean> {
   return (result.rowCount ?? 0) > 0
 }
 
-/** A user's booking, with the label of the price option it was made with (null when none) and,
- *  when money was taken for it, the gateway payment id and amount. */
+/** A user's booking, with the label of the price option it was made with (null when none), the
+ *  slug of the trek it is for (null for a stay) and, when money was taken for it, the gateway payment id and amount. */
 export type UserBooking = Booking & {
   priceOptionLabel: string | null
+  trekSlug: string | null
   providerPaymentId: string | null
   amountPaid: number | null
 }
@@ -269,6 +280,7 @@ export async function findBookingsByUserId(
   const result = await pool.query<
     BookingRow & {
       price_option_label: string | null
+      trek_slug: string | null
       provider_payment_id: string | null
       amount_paid: number | string | null
     }
@@ -288,13 +300,16 @@ export async function findBookingsByUserId(
         b.price_option_id,
         b.quantity,
         b.capacity_units,
+        b.trek_batch_id,
         b.created_at,
         b.updated_at,
         o.label AS price_option_label,
+        t.trek_slug,
         p.provider_payment_id,
         p.amount AS amount_paid
       FROM bookings b
       LEFT JOIN property_price_options o ON o.id = b.price_option_id
+      LEFT JOIN trek_batches t ON t.id = b.trek_batch_id
       LEFT JOIN LATERAL (
         SELECT provider_payment_id, amount
         FROM payments
@@ -312,6 +327,7 @@ export async function findBookingsByUserId(
   return result.rows.map((row) => ({
     ...mapRowToBooking(row),
     priceOptionLabel: row.price_option_label ?? null,
+    trekSlug: row.trek_slug ?? null,
     providerPaymentId: row.provider_payment_id ?? null,
     amountPaid: row.amount_paid === null ? null : Number(row.amount_paid),
   }))
@@ -388,6 +404,7 @@ export async function findOverlappingBooking(
         price_option_id,
         quantity,
         capacity_units,
+        trek_batch_id,
         created_at,
         updated_at
       FROM bookings
@@ -405,6 +422,36 @@ export async function findOverlappingBooking(
   }
 
   return mapRowToBooking(result.rows[0])
+}
+
+// Remembers the phone entered at booking time on the user, only when it is safe: the user has
+// none and no other account uses it. users.phone is UNIQUE, so another account's number (or a
+// concurrent claim of the same number) must never fail the booking; the number the customer
+// entered is always kept on the booking itself (contact_phone). Runs inside the caller's
+// transaction.
+export async function claimUserPhone(client: PoolClient, userId: number, phone: string): Promise<void> {
+  await client.query("SAVEPOINT claim_user_phone")
+  try {
+    await client.query(
+      `
+        UPDATE users
+        SET phone = $2, updated_at = NOW()
+        WHERE id = $1
+          AND phone IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM users other WHERE other.phone = $2 AND other.id <> $1
+          )
+      `,
+      [userId, phone],
+    )
+    await client.query("RELEASE SAVEPOINT claim_user_phone")
+  } catch (err) {
+    if ((err as { code?: string }).code !== "23505") {
+      throw err
+    }
+    // Lost a race for the number: keep the booking, leave users.phone unset.
+    await client.query("ROLLBACK TO SAVEPOINT claim_user_phone")
+  }
 }
 
 export type CreateBookingTransactionInput = {
@@ -463,34 +510,10 @@ export async function createBookingTransaction(
     }
     const userRow = userRes.rows[0]
 
-    // 2. Remember the phone on the user only when it is safe: the user has none and no
-    // other account uses it. users.phone is UNIQUE, so another account's number (or a
-    // concurrent claim of the same number) must never fail the booking; the number the
-    // customer entered is always kept on the booking itself (contact_phone).
+    // 2. Remember the phone on the user when that is safe.
     const trimmedPhone = input.phone.trim()
     if (trimmedPhone && !userRow.phone) {
-      await client.query("SAVEPOINT claim_user_phone")
-      try {
-        await client.query(
-          `
-            UPDATE users
-            SET phone = $2, updated_at = NOW()
-            WHERE id = $1
-              AND phone IS NULL
-              AND NOT EXISTS (
-                SELECT 1 FROM users other WHERE other.phone = $2 AND other.id <> $1
-              )
-          `,
-          [input.userId, trimmedPhone],
-        )
-        await client.query("RELEASE SAVEPOINT claim_user_phone")
-      } catch (err) {
-        if ((err as { code?: string }).code !== "23505") {
-          throw err
-        }
-        // Lost a race for the number: keep the booking, leave users.phone unset.
-        await client.query("ROLLBACK TO SAVEPOINT claim_user_phone")
-      }
+      await claimUserPhone(client, input.userId, trimmedPhone)
     }
 
     // 3. Check property exists & lock property row to serialize concurrent booking attempts for this camp
@@ -675,6 +698,7 @@ export async function createBookingTransaction(
           price_option_id,
           quantity,
           capacity_units,
+          trek_batch_id,
           created_at,
           updated_at
       `,
@@ -709,7 +733,8 @@ export async function createBookingTransaction(
 export type AdminBooking = {
   id: number
   userId: number
-  propertyId: number
+  /** Null for a trek booking. */
+  propertyId: number | null
   checkIn: string
   checkOut: string
   guests: number
@@ -720,6 +745,8 @@ export type AdminBooking = {
   quantity: number | null
   /** Label of the price option booked; null when the booking has none. */
   priceOptionLabel: string | null
+  /** Set for a trek booking; `camp` then carries the trek's name. */
+  trek: { slug: string; name: string; batchId: number } | null
   createdAt?: Date
   updatedAt?: Date
   user: {
@@ -729,7 +756,7 @@ export type AdminBooking = {
     phone: string | null
   }
   camp: {
-    id: number
+    id: number | null
     name: string
     location: string
     price: number
@@ -741,7 +768,7 @@ export type AdminBooking = {
 export type AdminBookingRow = {
   id: number | string
   user_id: number | string
-  property_id: number | string
+  property_id: number | string | null
   check_in: string | Date
   check_out: string | Date
   guests: number | string
@@ -755,18 +782,24 @@ export type AdminBookingRow = {
   user_name: string
   user_email?: string | null
   user_phone?: string | null
-  property_name: string
-  property_location: string
-  property_price: number | string
-  property_rating: number | string
+  trek_batch_id?: number | string | null
+  trek_slug?: string | null
+  trek_price?: number | string | null
+  property_name: string | null
+  property_location: string | null
+  property_price: number | string | null
+  property_rating: number | string | null
   property_image?: string | null
 }
 
 function mapRowToAdminBooking(row: AdminBookingRow): AdminBooking {
+  const trek = row.trek_slug
+    ? { slug: row.trek_slug, name: trekName(row.trek_slug), batchId: Number(row.trek_batch_id) }
+    : null
   return {
     id: Number(row.id),
     userId: Number(row.user_id),
-    propertyId: Number(row.property_id),
+    propertyId: nullableNumber(row.property_id),
     checkIn: formatDate(row.check_in),
     checkOut: formatDate(row.check_out),
     guests: Number(row.guests),
@@ -775,6 +808,7 @@ function mapRowToAdminBooking(row: AdminBookingRow): AdminBooking {
     paymentStatus: row.payment_status || "unpaid",
     quantity: nullableNumber(row.quantity),
     priceOptionLabel: row.price_option_label ?? null,
+    trek,
     createdAt: row.created_at ? new Date(row.created_at) : undefined,
     updatedAt: row.updated_at ? new Date(row.updated_at) : undefined,
     user: {
@@ -784,11 +818,11 @@ function mapRowToAdminBooking(row: AdminBookingRow): AdminBooking {
       phone: row.user_phone ?? null,
     },
     camp: {
-      id: Number(row.property_id),
-      name: row.property_name,
-      location: row.property_location,
-      price: Number(row.property_price),
-      rating: Number(row.property_rating),
+      id: nullableNumber(row.property_id),
+      name: trek?.name ?? row.property_name ?? "",
+      location: row.property_location ?? "",
+      price: Number(row.property_price ?? row.trek_price),
+      rating: Number(row.property_rating ?? 0),
       image: row.property_image ?? null,
     },
   }
@@ -848,6 +882,9 @@ export async function findAllBookingsWithDetails(filters?: BookingFilters): Prom
       u.name AS user_name,
       u.email AS user_email,
       COALESCE(b.contact_phone, u.phone) AS user_phone,
+      b.trek_batch_id,
+      t.trek_slug,
+      t.price_per_person AS trek_price,
       p.name AS property_name,
       p.location AS property_location,
       p.price_per_night AS property_price,
@@ -855,7 +892,8 @@ export async function findAllBookingsWithDetails(filters?: BookingFilters): Prom
       p.image_url AS property_image
     FROM bookings b
     JOIN users u ON b.user_id = u.id
-    JOIN properties p ON b.property_id = p.id
+    LEFT JOIN properties p ON b.property_id = p.id
+    LEFT JOIN trek_batches t ON t.id = b.trek_batch_id
     LEFT JOIN property_price_options o ON o.id = b.price_option_id
     ${whereClause}
     ORDER BY b.id DESC
@@ -903,6 +941,7 @@ export async function updateBookingStatus(
         price_option_id,
         quantity,
         capacity_units,
+        trek_batch_id,
         created_at,
         updated_at
     `,

@@ -6,6 +6,7 @@ import { motion } from "framer-motion"
 import { useAuth } from "../context/AuthContext"
 import { MAX_STAY_NIGHTS, addDaysToDateString, formatStayDate, todayInIndia } from "../utils/date"
 import { paymentFailureToast, paymentUnconfirmedToast } from "../utils/paymentToast"
+import { loadRazorpayScript, type RazorpayOptions, type RazorpaySuccessResponse } from "../utils/razorpay"
 import { handleSessionExpired, isUnauthorized } from "../utils/sessionExpired"
 import ContactLinks from "../components/ContactLinks"
 import PhotoPlaceholder, { hasImage } from "../components/PhotoPlaceholder"
@@ -54,60 +55,6 @@ const contentVariants = {
     y: 0,
     transition: { delay: 0.25, duration: 0.4 },
   },
-}
-
-/* RAZORPAY TYPES */
-interface RazorpaySuccessResponse {
-  razorpay_payment_id: string
-  razorpay_order_id: string
-  razorpay_signature: string
-}
-
-interface RazorpayOptions {
-  key: string
-  amount: number
-  currency: string
-  name: string
-  description?: string
-  image?: string
-  order_id: string
-  handler: (response: RazorpaySuccessResponse) => void
-  prefill?: {
-    name?: string
-    email?: string
-    contact?: string
-  }
-  notes?: Record<string, string>
-  theme?: {
-    color?: string
-  }
-  modal?: {
-    ondismiss?: () => void
-  }
-}
-
-interface RazorpayInstance {
-  open: () => void
-}
-
-declare global {
-  interface Window {
-    Razorpay?: new (options: RazorpayOptions) => RazorpayInstance
-  }
-}
-
-function loadRazorpayScript(): Promise<boolean> {
-  return new Promise(resolve => {
-    if (window.Razorpay) {
-      resolve(true)
-      return
-    }
-    const script = document.createElement("script")
-    script.src = "https://checkout.razorpay.com/v1/checkout.js"
-    script.onload = () => resolve(true)
-    script.onerror = () => resolve(false)
-    document.body.appendChild(script)
-  })
 }
 
 function Booking() {

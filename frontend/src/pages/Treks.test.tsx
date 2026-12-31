@@ -39,8 +39,13 @@ const camp = (id: number, name: string): Camp => ({
 })
 const CAMPS = [camp(41, "Bijat Maharaj Camp"), camp(57, "Hotel SSS (The Chanshal Retreat)")]
 
+// Answers the camps list with `body`. No trek has an open date here; see TrekBooking.test.tsx.
 const respondWith = (body: unknown, ok = true) =>
-  vi.fn(async (_url: string, _init?: RequestInit) => ({ ok, json: async () => body }) as Response)
+  vi.fn(async (url: string, _init?: RequestInit) =>
+    /\/api\/treks\/.*\/batches$/.test(url)
+      ? ({ ok: true, json: async () => [] as unknown }) as Response
+      : ({ ok, json: async () => body }) as Response,
+  )
 
 beforeEach(() => {
   localStorage.clear()
@@ -80,6 +85,10 @@ describe("trek data", () => {
   it("has no photos yet for two treks, and alt text on every photo", () => {
     expect(TREKS.filter((t) => !t.photos).map((t) => t.slug)).toEqual(["buran-ghati", "kanasar-lake"])
     for (const photo of TREKS.flatMap((t) => t.photos ?? [])) expect(photo.alt.length).toBeGreaterThan(10)
+  })
+
+  it("takes online booking for every trek except the two lakes", () => {
+    expect(TREKS.filter((t) => t.onlineBooking).map((t) => t.slug)).toEqual(FULL)
   })
 
   it("credits every photo that came from Wikimedia Commons, with a licence link", () => {
@@ -183,7 +192,7 @@ describe("/treks/:slug detail", () => {
     expect(url.searchParams.get("text")).toContain(trekOf(slug).name)
   })
 
-  it.each(SLUGS)("%s has no booking or Pay Now button and no price", async (slug) => {
+  it.each(SLUGS)("%s has no booking or Pay Now button and no price while no date is open", async (slug) => {
     renderAt(`/treks/${slug}`)
     await settle()
 

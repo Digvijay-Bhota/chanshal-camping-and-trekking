@@ -9,6 +9,7 @@ Chanshal Camping & Trekking is a robust, full-stack platform designed for managi
 - **Availability and Capacity Management**: Track and manage the capacity and availability of properties on specific dates.
 - **Booking Lifecycle Management**: Comprehensive tools for admins to view, confirm, update, or cancel bookings.
 - **Payment Integration**: Seamless and secure payment processing integrated with Razorpay.
+- **Trek Batches**: Admins open dated batches of a trek (price per person, seats) under Manage Treks; guests book and pay for seats on the trek page.
 - **Admin Functionality**: Dedicated dashboard for administrators to oversee operations, manage inventory, and track revenue.
 
 ## Technology Stack
