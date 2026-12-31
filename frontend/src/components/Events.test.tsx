@@ -32,3 +32,11 @@ describe("Events by date (IST)", () => {
     expect(container.innerHTML).toBe("")
   })
 })
+
+describe("upcomingEvents", () => {
+  it("keeps an event through its own day and drops it the day after", async () => {
+    const { upcomingEvents } = await import("../config/events")
+    expect(upcomingEvents("2026-12-31").map((e) => e.id)).toEqual(["new-year-party"])
+    expect(upcomingEvents("2027-01-01")).toEqual([])
+  })
+})

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { PartyPopper } from "lucide-react";
 import {
-  EVENTS,
+  upcomingEvents,
   EVENT_PRICE_LABEL,
   whatsappEnquiryUrl,
   type EventInfo,
@@ -87,7 +87,7 @@ function EventCard({ event }: { event: EventInfo }) {
 
 function Events() {
   const today = todayInIndia();
-  const upcoming = EVENTS.filter((event) => today <= event.date);
+  const upcoming = upcomingEvents(today);
   if (upcoming.length === 0) return null;
 
   return (
