@@ -337,6 +337,7 @@ export const TREKS: Trek[] = [
     photos: photos("kanasar-lake", [
       "Frozen lake in mist below snowy rock slopes",
       "Partly frozen lake among snowy peaks under a cloudy sky",
+      "Blue mountain lake below a rocky peak under large clouds",
     ]),
     notice: LAKE_ACCESS_NOTICE,
   },
