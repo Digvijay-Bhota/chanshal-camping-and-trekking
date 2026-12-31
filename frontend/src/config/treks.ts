@@ -119,7 +119,7 @@ export const TREKS: Trek[] = [
     duration: "2 days (2 to 3)",
     distance: "About 8 km one way from Sarain (about 16 km round trip). From the road head it is about 6 to 6.5 km one way.",
     maxAltitude: "3,647 m (11,965 ft)",
-    bestSeason: "Roughly April to November. Expect snow in winter.",
+    bestSeason: "Mid to late March, depends on the weather. Roughly April to November. Expect snow in winter.",
     intro: [
       "Churdhar, also called Chur Chandani, is the highest peak in Sirmaur and the outer Himalayas. The trek has forest trails and caves, and a large Shiva statue stands at the top.",
       "The Shirgul Devta temple (Chudeshwar Mahadev) sits just below the summit. This route starts at Sarain village in Chaupal, Shimla district.",
