@@ -134,7 +134,16 @@ function Lightbox({
 }
 
 /** One large photo, a row of thumbnails, and a full-screen view. Renders nothing without photos. */
-function TrekGallery({ photos, name }: { photos?: TrekPhoto[]; name: string }) {
+function TrekGallery({
+  photos,
+  name,
+  aspectClass = "aspect-[4/3]",
+}: {
+  photos?: TrekPhoto[]
+  name: string
+  /** Shape of the main photo's box. Fixed, so the page does not move while photos load. */
+  aspectClass?: string
+}) {
   const [index, setIndex] = useState(0)
   const [open, setOpen] = useState(false)
   const openerRef = useRef<HTMLButtonElement>(null)
@@ -157,7 +166,7 @@ function TrekGallery({ photos, name }: { photos?: TrekPhoto[]; name: string }) {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`Open photo ${index + 1} full screen: ${current.alt}`}
-        className="block aspect-[4/3] w-full overflow-hidden rounded-xl bg-gray-100 dark:bg-gray-800"
+        className={`block ${aspectClass} w-full overflow-hidden rounded-xl bg-gray-100 dark:bg-gray-800`}
       >
         {/* contain, not cover: tall photos would otherwise lose most of the picture. */}
         <img src={current.src} alt={current.alt} className="h-full w-full object-contain" />
@@ -167,7 +176,7 @@ function TrekGallery({ photos, name }: { photos?: TrekPhoto[]; name: string }) {
       {count > 1 ? (
         <ul className="flex gap-2 overflow-x-auto p-1">
           {photos.map((photo, i) => (
-            <li key={photo.src} className="shrink-0">
+            <li key={`${i}:${photo.src}`} className="shrink-0">
               <button
                 type="button"
                 onClick={() => setIndex(i)}

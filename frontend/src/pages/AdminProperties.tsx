@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react"
 import toast from "react-hot-toast"
 import { Plus, Edit3, Power, MapPin, RefreshCw, X, ShieldCheck, PowerOff } from "lucide-react"
 import AdminPriceOptions from "../components/AdminPriceOptions"
+import AdminPropertyImages from "../components/AdminPropertyImages"
 import PropertyExtraFields from "../components/PropertyExtraFields"
 import CapacityField, { CAPACITY_DEFAULT, validateCapacity } from "../components/CapacityField"
 import { emptyToNull, validatePropertyExtras, type PropertyExtrasErrors } from "../utils/contactPhone"
@@ -801,6 +802,9 @@ function AdminProperties() {
 
               {/* Price options: a separate section with its own requests (it cannot sit inside the form above). */}
               <AdminPriceOptions key={editingProperty.id} propertyId={editingProperty.id} />
+
+              {/* Photos: also its own requests. */}
+              <AdminPropertyImages key={`images-${editingProperty.id}`} propertyId={editingProperty.id} />
             </div>
           </div>
         )}

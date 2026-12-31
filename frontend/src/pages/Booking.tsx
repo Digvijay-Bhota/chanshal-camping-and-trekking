@@ -9,7 +9,8 @@ import { paymentFailureToast, paymentUnconfirmedToast } from "../utils/paymentTo
 import { loadRazorpayScript, type RazorpayOptions, type RazorpaySuccessResponse } from "../utils/razorpay"
 import { handleSessionExpired, isUnauthorized } from "../utils/sessionExpired"
 import ContactLinks from "../components/ContactLinks"
-import PhotoPlaceholder, { hasImage } from "../components/PhotoPlaceholder"
+import { hasImage } from "../components/PhotoPlaceholder"
+import PropertyGallery, { type PropertyImage } from "../components/PropertyGallery"
 import PriceOptionPicker from "../components/PriceOptionPicker"
 import Stepper from "../components/Stepper"
 import { POLICY_SUMMARY } from "../config/policy"
@@ -39,6 +40,8 @@ type Camp = {
   rating: number
   /** Null or empty when the property has no photo yet. */
   image: string | null
+  /** Ordered photos, the original one first. Absent from an older API: `image` is used then. */
+  images?: PropertyImage[]
   /** Free text, e.g. check-in and check-out times; null when not set. */
   timings?: string | null
   /** The property's own phone number (digits, optional leading +); null or absent when not set. */
@@ -420,19 +423,10 @@ function Booking() {
         className="max-w-3xl mx-auto bg-gray-100 dark:bg-gray-800 rounded-xl overflow-hidden shadow-lg"
       >
 
-        {/* 🖼 IMAGE */}
-        {hasImage(camp.image) ? (
-          <motion.img
-            layoutId={`camp-image-${camp.id}`}
-            src={camp.image}
-            alt={camp.name}
-            className="w-full h-64 object-cover"
-          />
-        ) : (
-          <div className="h-64 w-full">
-            <PhotoPlaceholder />
-          </div>
-        )}
+        {/* 🖼 PHOTOS: main photo, thumbnails and full-screen view */}
+        <div className="p-4 pb-0">
+          <PropertyGallery name={camp.name} image={camp.image} images={camp.images} />
+        </div>
 
         {/* 🎬 CONTENT */}
         <motion.div
