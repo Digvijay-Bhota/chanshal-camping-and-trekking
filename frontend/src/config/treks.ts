@@ -187,6 +187,7 @@ export const TREKS: Trek[] = [
           sourceUrl: "https://commons.wikimedia.org/wiki/File:Chanshal_pass.jpg",
         },
       },
+      "Snow-covered ridge with the surrounding peaks near Chanshal, two hikers far off on the right",
     ]),
   },
   {
