@@ -3,6 +3,8 @@ import { useNavigate, useLocation } from "react-router-dom"
 import { Sun, Moon, User, Menu, X } from "lucide-react"
 import toast from "react-hot-toast"
 import { useAuth } from "../context/AuthContext"
+import { upcomingEvents } from "../config/events"
+import { todayInIndia } from "../utils/date"
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "")
 
@@ -104,6 +106,8 @@ function Navbar() {
 
   /* ================= EVENTS LINK ================= */
 
+  const showEventsLink = upcomingEvents(todayInIndia()).length > 0
+
   const goToEvents = () => {
     setMobile(false)
     if (location.pathname === "/") {
@@ -150,9 +154,11 @@ function Navbar() {
             Treks
           </button>
 
-          <button onClick={goToEvents} className="hover:text-green-700 dark:hover:text-green-400">
-            Events
-          </button>
+          {showEventsLink && (
+            <button onClick={goToEvents} className="hover:text-green-700 dark:hover:text-green-400">
+              Events
+            </button>
+          )}
 
           {isAuthenticated && (
             <button
@@ -278,7 +284,7 @@ function Navbar() {
 
           <button onClick={() => navigate("/treks")}>Treks</button>
 
-          <button onClick={goToEvents}>Events</button>
+          {showEventsLink && <button onClick={goToEvents}>Events</button>}
 
           {isAuthenticated && (
             <button onClick={() => navigate("/my-bookings")}>
