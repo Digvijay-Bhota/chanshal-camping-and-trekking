@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom"
 import toast from "react-hot-toast"
 import { useAuth } from "../context/AuthContext"
 import { paymentFailureToast, paymentUnconfirmedToast } from "../utils/paymentToast"
+import { loadRazorpayScript, type RazorpayOptions, type RazorpaySuccessResponse } from "../utils/razorpay"
 import { handleSessionExpired, isUnauthorized } from "../utils/sessionExpired"
 import { UNPAID_BOOKING_EXPIRY_MINUTES } from "../config/policy"
 import CancelBookingDialog from "../components/CancelBookingDialog"
@@ -30,6 +31,8 @@ type Booking = {
   priceOptionLabel?: string | null
   quantity?: number | null
   camp?: Camp
+  /** Set for a trek booking, which has a start date and people but no nights. */
+  trek?: { slug: string; name: string; startDate: string } | null
   // Decided by the server (same rule the cancel endpoint enforces). Unpaid bookings are always allowed.
   cancellationInfo?: {
     allowed: boolean
@@ -42,61 +45,6 @@ type Booking = {
 function whatsappCancelUrl(bookingId: number): string {
   const text = `Hi, I would like to cancel my booking #${bookingId}.`
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`
-}
-
-/* RAZORPAY TYPES */
-interface RazorpaySuccessResponse {
-  razorpay_payment_id: string
-  razorpay_order_id: string
-  razorpay_signature: string
-}
-
-interface RazorpayOptions {
-  key: string
-  amount: number
-  currency: string
-  name: string
-  description?: string
-  image?: string
-  order_id: string
-  handler: (response: RazorpaySuccessResponse) => void
-  prefill?: {
-    name?: string
-    email?: string
-    contact?: string
-  }
-  notes?: Record<string, string>
-  theme?: {
-    color?: string
-  }
-  modal?: {
-    ondismiss?: () => void
-  }
-}
-
-interface RazorpayInstance {
-  open: () => void
-}
-
-declare global {
-  interface Window {
-    Razorpay?: new (options: RazorpayOptions) => RazorpayInstance
-  }
-}
-
-function loadRazorpayScript(): Promise<boolean> {
-  return new Promise(resolve => {
-    if (window.Razorpay) {
-      resolve(true)
-      return
-    }
-
-    const script = document.createElement("script")
-    script.src = "https://checkout.razorpay.com/v1/checkout.js"
-    script.onload = () => resolve(true)
-    script.onerror = () => resolve(false)
-    document.body.appendChild(script)
-  })
 }
 
 const API = (
@@ -457,10 +405,10 @@ function MyBookings() {
                   </div>
 
                   {/* 📊 STAY DETAILS BADGES */}
-                  <div className="grid grid-cols-3 gap-2 my-3">
+                  <div className={`grid gap-2 my-3 ${b.trek ? "grid-cols-2" : "grid-cols-3"}`}>
                     <div className="bg-white dark:bg-gray-700/80 p-2 rounded-lg border border-gray-200 dark:border-gray-600 text-center">
                       <span className="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-300 mb-0.5">
-                        Date
+                        {b.trek ? "Start date" : "Date"}
                       </span>
                       <span className="block break-words text-xs font-bold text-gray-800 dark:text-white">
                         📅 {formatStayDate(b.date)}
@@ -469,21 +417,23 @@ function MyBookings() {
 
                     <div className="bg-white dark:bg-gray-700/80 p-2 rounded-lg border border-gray-200 dark:border-gray-600 text-center">
                       <span className="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-300 mb-0.5">
-                        Guests
+                        {b.trek ? "People" : "Guests"}
                       </span>
                       <span className="block text-xs font-bold text-gray-800 dark:text-white">
                         👥 {b.people} {b.people === 1 ? "Person" : "People"}
                       </span>
                     </div>
 
-                    <div className="bg-white dark:bg-gray-700/80 p-2 rounded-lg border border-gray-200 dark:border-gray-600 text-center">
-                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-300 mb-0.5">
-                        Duration
-                      </span>
-                      <span className="block text-xs font-bold text-gray-800 dark:text-white">
-                        🗓 {b.days || 1} {(b.days || 1) === 1 ? "Night" : "Nights"}
-                      </span>
-                    </div>
+                    {!b.trek && (
+                      <div className="bg-white dark:bg-gray-700/80 p-2 rounded-lg border border-gray-200 dark:border-gray-600 text-center">
+                        <span className="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-300 mb-0.5">
+                          Duration
+                        </span>
+                        <span className="block text-xs font-bold text-gray-800 dark:text-white">
+                          🗓 {b.days || 1} {(b.days || 1) === 1 ? "Night" : "Nights"}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex items-center justify-between pt-1">

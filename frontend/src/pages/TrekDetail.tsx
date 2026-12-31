@@ -4,6 +4,8 @@ import { SAFETY_LINE, findTrekBySlug, photoCredits, trekWhatsappEnquiryUrl, type
 import { TREK_NOT_FOUND_META, trekMeta } from "../config/seo"
 import { useDocumentMeta } from "../utils/useDocumentMeta"
 import { useDocumentTitle } from "../utils/useDocumentTitle"
+import { useTrekBatches } from "../utils/useTrekBatches"
+import TrekBooking from "../components/TrekBooking"
 import TrekCover from "../components/TrekCover"
 import TrekGallery from "../components/TrekGallery"
 import TrekStayCard from "../components/TrekStayCard"
@@ -76,15 +78,21 @@ function Itinerary({ trek }: { trek: Trek }) {
   )
 }
 
-function Enquiry({ trek }: { trek: Trek }) {
+const ENQUIRY_TEXT = {
+  // Enquiry-only treks, and while the open dates are loading or could not be loaded.
+  default: "Treks are arranged on enquiry. Message us on WhatsApp to talk about dates, group size and price.",
+  noDates: "No dates open right now. Message us to plan one.",
+  // Second option below the open dates.
+  otherDates: "Want another date or a private group? Message us on WhatsApp.",
+}
+
+function Enquiry({ trek, text }: { trek: Trek; text: string }) {
   return (
     <section aria-labelledby="enquiry-heading" className="rounded-xl bg-green-50 p-5 dark:bg-green-900/30">
       <h2 id="enquiry-heading" className="text-xl font-semibold">
         Interested? Enquire on WhatsApp
       </h2>
-      <p className="mt-2">
-        Treks are arranged on enquiry. Message us on WhatsApp to talk about dates, group size and price.
-      </p>
+      <p className="mt-2">{text}</p>
       <p className="mt-1 text-sm opacity-80">Enquire to plan this trek with local guides.</p>
       <a
         href={trekWhatsappEnquiryUrl(trek)}
@@ -156,6 +164,8 @@ export function TrekDetailView({ trek }: { trek: Trek }) {
   const meta = trekMeta(trek)
   useDocumentTitle(meta.title)
   useDocumentMeta({ description: meta.description })
+  // Null until the open dates are known, and always for an enquiry-only trek.
+  const { batches, reload } = useTrekBatches(trek.onlineBooking ? trek.slug : null)
 
   return (
     <div className="pt-24 pb-10">
@@ -217,7 +227,12 @@ export function TrekDetailView({ trek }: { trek: Trek }) {
 
         {trek.stayPropertyName ? <TrekStayCard propertyName={trek.stayPropertyName} /> : null}
 
-        <Enquiry trek={trek} />
+        {batches?.length ? <TrekBooking trek={trek} batches={batches} onStale={reload} /> : null}
+
+        <Enquiry
+          trek={trek}
+          text={!batches ? ENQUIRY_TEXT.default : batches.length ? ENQUIRY_TEXT.otherDates : ENQUIRY_TEXT.noDates}
+        />
 
         <PhotoCreditsLine trek={trek} />
       </article>

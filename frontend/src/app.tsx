@@ -21,6 +21,7 @@ const Login = lazy(() => import("./pages/Login"))
 const ChangePassword = lazy(() => import("./pages/ChangePassword"))
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"))
 const AdminProperties = lazy(() => import("./pages/AdminProperties"))
+const AdminTreks = lazy(() => import("./pages/AdminTreks"))
 const PaymentSuccess = lazy(() => import("./pages/PaymentSuccess"))
 const Receipt = lazy(() => import("./pages/Receipt"))
 const RefundPolicy = lazy(() => import("./pages/RefundPolicy"))
@@ -63,7 +64,7 @@ function App() {
             }
           />
 
-          {/* 🥾 TREKS (information only, enquiry via WhatsApp) */}
+          {/* 🥾 TREKS (information, enquiry via WhatsApp, online booking for some) */}
           <Route
             path="/treks"
             element={
@@ -188,6 +189,20 @@ function App() {
                   <Suspense fallback={<PageLoading />}>
                   <AdminProperties />
                 </Suspense>
+                </PageWrapper>
+              </AdminRoute>
+            }
+          />
+
+          {/* 🥾 ADMIN TREK BATCHES */}
+          <Route
+            path="/admin/treks"
+            element={
+              <AdminRoute>
+                <PageWrapper>
+                  <Suspense fallback={<PageLoading />}>
+                    <AdminTreks />
+                  </Suspense>
                 </PageWrapper>
               </AdminRoute>
             }

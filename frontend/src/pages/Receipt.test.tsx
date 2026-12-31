@@ -83,6 +83,22 @@ describe("Receipt", () => {
     expect(screen.queryByText("Rooms")).toBeNull()
   })
 
+  it("shows the start date and people for a trek booking, not nights or a check-out", async () => {
+    renderReceipt({
+      ...PAID,
+      checkOut: "2027-01-13",
+      days: 1,
+      camp: { name: "Churdhar" },
+      trek: { slug: "churdhar", name: "Churdhar", startDate: "2027-01-12" },
+    })
+    await screen.findByText("Booking ID")
+    expect(value("Trek")).toBe("Churdhar")
+    expect(value("Start date")).toBe("12 Jan 2027")
+    expect(value("People")).toBe("3")
+    expect(value("Amount paid")).toBe("₹5,000")
+    for (const label of ["Stay", "Guests", "Check-in", "Check-out", "Nights"]) expect(screen.queryByText(label)).toBeNull()
+  })
+
   it("shows a cancelled and refunded booking's status", async () => {
     renderReceipt({ ...PAID, status: "cancelled", paymentStatus: "refunded" })
     await screen.findByText("Booking ID")

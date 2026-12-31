@@ -24,12 +24,13 @@ A full-stack booking website for camps, a hotel and treks in the Chanshal Valley
 - Book a camp or hotel stay by choosing dates, guests and rooms. The price is worked out for the number of nights.
 - Pay online with Razorpay, then see a success page and a printable receipt.
 - Log in, see "My Bookings", and change the password.
-- Treks are information and WhatsApp enquiry only for now. Online trek booking is being built (see the roadmap).
+- Treks: five treks take online booking and payment for dated batches (price per person, limited seats). The other two stay WhatsApp enquiry only.
 - Policy pages: cancellation and refunds, terms, privacy, contact. Past events are hidden automatically.
 
 **For the owner (admin)**
 
 - Add and edit properties, price options, capacity and details.
+- Open dated trek batches (date, price per person, seats) under Manage Treks.
 - Block dates and manage availability.
 - View, update and cancel bookings.
 
@@ -130,7 +131,6 @@ cd frontend && npm run build && npm test
 
 ## Roadmap
 
-- Online booking and payment for treks, with dates, seats and per-person price.
 - Photo galleries for camps and the hotel, managed by the owner.
 - Owner dashboards.
 - Switching Razorpay from test to live keys, after the account is activated and the test bookings are cleared.

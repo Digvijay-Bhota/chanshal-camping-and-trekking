@@ -183,6 +183,12 @@ function Navbar() {
               >
                 Manage Properties
               </button>
+              <button
+                onClick={() => navigate("/admin/treks")}
+                className={linkStyle("/admin/treks")}
+              >
+                Manage Treks
+              </button>
             </>
           )}
 
@@ -223,6 +229,12 @@ function Navbar() {
                           className="block w-full text-left hover:text-green-700 dark:hover:text-green-400 mb-2"
                         >
                           Manage Properties
+                        </button>
+                        <button
+                          onClick={() => navigate("/admin/treks")}
+                          className="block w-full text-left hover:text-green-700 dark:hover:text-green-400 mb-2"
+                        >
+                          Manage Treks
                         </button>
                       </>
                     )}
@@ -299,6 +311,9 @@ function Navbar() {
               </button>
               <button onClick={() => navigate("/admin/properties")}>
                 Manage Properties
+              </button>
+              <button onClick={() => navigate("/admin/treks")}>
+                Manage Treks
               </button>
             </>
           )}

@@ -309,3 +309,29 @@ describe("My Bookings: what was booked", () => {
     expect(screen.queryByTestId("booked-option")).toBeNull()
   })
 })
+
+describe("My Bookings trek bookings", () => {
+  const trek: BookingFixture = {
+    ...unpaid,
+    people: 3,
+    camp: { name: "Churdhar", image: "", location: "" },
+    trek: { slug: "churdhar", name: "Churdhar", startDate: "2027-02-12" },
+  }
+
+  it("shows the start date and people, with Pay Now and cancel but no nights", async () => {
+    mockApi([trek])
+    await renderPage()
+    expect(screen.getByRole("heading", { name: "Churdhar" })).toBeTruthy()
+    expect(screen.getByText("Start date").nextElementSibling!.textContent).toContain("12 Feb 2027")
+    expect(screen.getByText("People").nextElementSibling!.textContent).toContain("3 People")
+    expect(document.body.textContent).not.toMatch(/night|duration/i)
+    expect(screen.getByRole("button", { name: /Pay Now/ })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Cancel Booking" })).toBeTruthy()
+  })
+
+  it("links a paid one to its receipt", async () => {
+    mockApi([{ ...trek, status: "confirmed", paymentStatus: "paid" }])
+    await renderPage()
+    expect(screen.getByRole("link", { name: "View receipt" }).getAttribute("href")).toBe("/booking/receipt/22")
+  })
+})
