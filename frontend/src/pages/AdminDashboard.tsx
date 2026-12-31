@@ -7,7 +7,8 @@ import { bookedOptionText } from "../utils/pricing"
 export interface AdminBooking {
   id: number
   userId: number
-  propertyId: number
+  /** Null for a trek booking. */
+  propertyId: number | null
   checkIn: string
   checkOut: string
   guests: number
@@ -17,6 +18,8 @@ export interface AdminBooking {
   /** What was booked: the price option's label, and the tents/rooms when it is a per-unit option. */
   priceOptionLabel?: string | null
   quantity?: number | null
+  /** Set for a trek booking; checkIn is then the start date and checkOut means nothing. */
+  trek?: { slug: string; name: string; batchId: number } | null
   createdAt?: string
   updatedAt?: string
   user: {
@@ -26,7 +29,7 @@ export interface AdminBooking {
     phone: string | null
   }
   camp: {
-    id: number
+    id: number | null
     name: string
     location: string
     price: number
@@ -425,7 +428,7 @@ function AdminDashboard() {
                           </div>
 
                           <div className="text-xs text-gray-500 dark:text-gray-400">
-                            📍 {b.camp.location}
+                            {b.trek ? "🥾 Trek" : `📍 ${b.camp.location}`}
                           </div>
 
                           {bookedOptionText(b.priceOptionLabel, b.quantity) && (
@@ -442,7 +445,7 @@ function AdminDashboard() {
                           </div>
 
                           <div className="text-gray-500 dark:text-gray-400">
-                            to {b.checkOut}
+                            {b.trek ? "Trek start" : `to ${b.checkOut}`}
                           </div>
                         </td>
 
@@ -562,9 +565,13 @@ function AdminDashboard() {
                     <p className="text-sm text-gray-600 dark:text-gray-300">{detailsData.user?.phone || "No phone"}</p>
                   </div>
                   <div className="bg-gray-50 dark:bg-gray-700/50 p-4 rounded-xl">
-                    <h3 className="text-sm font-semibold text-gray-500 mb-2">Property Info</h3>
-                    <p className="dark:text-white font-medium">{detailsData.camp?.name}</p>
-                    <p className="text-sm text-gray-600 dark:text-gray-300">📍 {detailsData.camp?.location}</p>
+                    <h3 className="text-sm font-semibold text-gray-500 mb-2">
+                      {detailsData.trek ? "Trek" : "Property Info"}
+                    </h3>
+                    <p className="dark:text-white font-medium">{detailsData.trek?.name ?? detailsData.camp?.name}</p>
+                    {!detailsData.trek && (
+                      <p className="text-sm text-gray-600 dark:text-gray-300">📍 {detailsData.camp?.location}</p>
+                    )}
                   </div>
                 </div>
 
@@ -572,13 +579,15 @@ function AdminDashboard() {
                   <h3 className="text-sm font-semibold text-gray-500 mb-2">Booking Details</h3>
                   <div className="grid grid-cols-2 gap-4 text-sm">
                     <div>
-                      <span className="text-gray-500">Check In:</span>
+                      <span className="text-gray-500">{detailsData.trek ? "Start Date:" : "Check In:"}</span>
                       <p className="dark:text-white font-medium">{detailsData.checkIn}</p>
                     </div>
-                    <div>
-                      <span className="text-gray-500">Check Out:</span>
-                      <p className="dark:text-white font-medium">{detailsData.checkOut}</p>
-                    </div>
+                    {!detailsData.trek && (
+                      <div>
+                        <span className="text-gray-500">Check Out:</span>
+                        <p className="dark:text-white font-medium">{detailsData.checkOut}</p>
+                      </div>
+                    )}
                     <div>
                       <span className="text-gray-500">Guests:</span>
                       <p className="dark:text-white font-medium">{detailsData.guests}</p>

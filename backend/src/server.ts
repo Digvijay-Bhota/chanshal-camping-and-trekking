@@ -90,6 +90,20 @@ import {
   createPropertyAvailabilityBlock,
   deletePropertyAvailabilityBlock,
 } from "./modules/availability/availability.repository"
+import { isOnlineBookingTrek, trekName } from "./modules/treks/trek-catalog"
+import {
+  createTrekBatch,
+  findAllBatchesForAdmin,
+  findTrekOfBatch,
+  findUpcomingOpenBatches,
+  parseNewTrekBatch,
+  parseTrekBatchChanges,
+  updateTrekBatch,
+} from "./modules/treks/trek-batch.repository"
+import {
+  createTrekBookingTransaction,
+  MAX_PEOPLE_PER_TREK_BOOKING,
+} from "./modules/treks/trek-booking.repository"
 
 // Checked before anything is set up, in every production runtime (listener or serverless).
 assertLiveWebhookSecret()
@@ -1317,6 +1331,99 @@ app.post(
   },
 )
 
+/* =========================
+   TREKS
+========================= */
+
+// 🥾 UPCOMING OPEN BATCHES OF A TREK (PUBLIC)
+app.get("/api/treks/:slug/batches", async (req: Request, res: Response) => {
+  const { slug } = req.params
+  if (!isOnlineBookingTrek(slug)) {
+    return res.status(404).json({ message: "This trek does not take online bookings" })
+  }
+  try {
+    return res.json(await findUpcomingOpenBatches(slug))
+  } catch (error) {
+    logError("Failed to fetch trek batches", { route: "/api/treks/:slug/batches", method: "GET", error })
+    return res.status(500).json({ message: "Failed to fetch trek dates" })
+  }
+})
+
+// 🥾 BOOK SEATS IN A TREK BATCH. Payment then goes through /api/payments like any booking.
+app.post(
+  "/api/trek-bookings",
+  requireAuth,
+  bookingLimiter,
+  async (req: Request, res: Response) => {
+    const userId = (req as AuthenticatedRequest).userId
+    if (!userId || !Number.isInteger(userId) || userId <= 0) {
+      return res.status(401).json({ message: "Unauthorized" })
+    }
+
+    // Any price or total in the body is ignored: the server alone prices the booking.
+    const { batchId, people, phone } = req.body ?? {}
+
+    if (typeof batchId !== "number" || !Number.isSafeInteger(batchId) || batchId <= 0) {
+      return res.status(400).json({ message: "Invalid trek date" })
+    }
+    if (typeof people !== "number" || !Number.isInteger(people) || people < 1) {
+      return res.status(400).json({ message: "People must be a positive whole number" })
+    }
+    const tooManyPeople = `A booking can have at most ${MAX_PEOPLE_PER_TREK_BOOKING} people`
+    if (people > MAX_PEOPLE_PER_TREK_BOOKING) {
+      return res.status(400).json({ message: tooManyPeople })
+    }
+    const bookingPhone = typeof phone === "string" ? phone.replace(BOOKING_PHONE_SEPARATORS, "") : ""
+    if (!CONTACT_PHONE_PATTERN.test(bookingPhone)) {
+      return res.status(400).json({ message: BOOKING_PHONE_ERROR })
+    }
+
+    try {
+      const result = await createTrekBookingTransaction({ userId, batchId, people, phone: bookingPhone })
+
+      switch (result.status) {
+        case "user_not_found":
+          return res.status(404).json({ message: "User not found" })
+        case "batch_not_found":
+          return res.status(404).json({ message: "Trek date not found" })
+        case "invalid_people":
+          return res.status(400).json({ message: tooManyPeople })
+        case "batch_closed":
+          return res.status(409).json({ message: "This trek date is closed for booking" })
+        case "batch_past":
+          return res.status(400).json({ message: "This trek date is in the past" })
+        case "duplicate":
+          return res
+            .status(409)
+            .json({ message: "You already have this booking. Open My Bookings to pay for it or cancel it." })
+        case "not_enough_seats":
+          return res.status(409).json({
+            message:
+              result.seatsLeft === 0
+                ? "This trek date is full"
+                : `Only ${result.seatsLeft} ${result.seatsLeft === 1 ? "seat is" : "seats are"} left on this date`,
+            seatsLeft: result.seatsLeft,
+          })
+      }
+
+      const { booking, batch } = result
+      return res.status(201).json({
+        message: "Booking saved",
+        booking: {
+          id: booking.id,
+          trek: { slug: batch.trekSlug, name: trekName(batch.trekSlug), startDate: batch.startDate },
+          phone: bookingPhone,
+          people: booking.guests,
+          total: booking.totalAmount,
+        },
+      })
+    } catch (error) {
+      logError("Failed to create trek booking", { route: "/api/trek-bookings", method: "POST", userId, error })
+      return res.status(500).json({ message: "Failed to create booking" })
+    }
+  },
+)
+
 // What the guest may do about cancelling this booking. The window only applies to paid
 // bookings; an unpaid one can always be cancelled. Same decision the DELETE route enforces.
 function cancellationInfoFor(booking: Booking, today: string) {
@@ -1356,7 +1463,10 @@ app.get(
       const today = todayInIndia()
 
       const fullBookings = dbBookings.map((b: UserBooking) => {
-        const property = propertiesMap.get(b.propertyId)
+        const property = b.propertyId === null ? undefined : propertiesMap.get(b.propertyId)
+        const trek = b.trekSlug
+          ? { slug: b.trekSlug, name: trekName(b.trekSlug), startDate: b.checkIn }
+          : null
 
         const camp = property
           ? {
@@ -1364,7 +1474,9 @@ app.get(
               image: imagesByProperty.get(property.id)?.[0]?.src ?? property.imageUrl ?? "",
               location: property.location,
             }
-          : undefined
+          : trek
+            ? { name: trek.name, image: "", location: "" }
+            : undefined
 
         const inTime = new Date(b.checkIn).getTime()
         const outTime = new Date(b.checkOut).getTime()
@@ -1390,6 +1502,8 @@ app.get(
           priceOptionLabel: b.priceOptionLabel,
           quantity: b.quantity,
           camp,
+          // Set for a trek booking: show the start date and people, not nights or a check-out.
+          trek,
           cancellationInfo: cancellationInfoFor(b, today),
         }
       })
@@ -1655,10 +1769,13 @@ app.get(
       const booking = await findBookingById(id)
       if (!booking) return res.status(404).json({ message: "Booking not found" })
 
-      const user = await findUserById(booking.userId)
-      const camp = await findPropertyById(booking.propertyId)
+      const foundUser = await findUserById(booking.userId)
+      // Never send the password hash to the browser, not even to an admin.
+      const user = foundUser ? { ...foundUser, passwordHash: undefined } : foundUser
+      const camp = booking.propertyId === null ? null : await findPropertyById(booking.propertyId)
+      const trek = booking.trekBatchId === null ? null : await findTrekOfBatch(booking.trekBatchId)
 
-      return res.status(200).json({ ...booking, user, camp })
+      return res.status(200).json({ ...booking, user, camp, trek })
     } catch (error) {
       return res.status(500).json({ message: "Failed to fetch booking details" })
     }
@@ -1780,6 +1897,67 @@ app.patch(
     }
   },
 )
+
+/* =========================
+   ADMIN TREK BATCHES
+========================= */
+
+// 🥾 LIST ALL TREK BATCHES WITH THEIR SEATS (ADMIN)
+app.get("/api/admin/trek-batches", requireAuth, requireAdmin, async (_: Request, res: Response) => {
+  try {
+    return res.status(200).json(await findAllBatchesForAdmin())
+  } catch (error) {
+    logError("Failed to fetch trek batches", { route: "/api/admin/trek-batches", method: "GET", error })
+    return res.status(500).json({ message: "Failed to fetch trek batches" })
+  }
+})
+
+// 🥾 CREATE TREK BATCH (ADMIN)
+app.post("/api/admin/trek-batches", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+  const parsed = parseNewTrekBatch(req.body)
+  if (!parsed.ok) return res.status(400).json({ message: parsed.error })
+
+  try {
+    const batch = await createTrekBatch(parsed.value)
+    return res.status(201).json({ message: "Trek batch created", batch })
+  } catch (error) {
+    logError("Failed to create trek batch", { route: "/api/admin/trek-batches", method: "POST", error })
+    return res.status(500).json({ message: "Failed to create trek batch" })
+  }
+})
+
+// 🥾 EDIT, CLOSE OR REOPEN TREK BATCH (ADMIN) - partial; existing bookings keep their total
+app.patch("/api/admin/trek-batches/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+  const id = Number(req.params.id)
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return res.status(400).json({ message: "Invalid trek batch ID" })
+  }
+  const parsed = parseTrekBatchChanges(req.body)
+  if (!parsed.ok) return res.status(400).json({ message: parsed.error })
+  if (Object.keys(parsed.value).length === 0) {
+    return res.status(400).json({ message: "At least one editable field must be provided" })
+  }
+
+  try {
+    const result = await updateTrekBatch(id, parsed.value)
+    switch (result.status) {
+      case "not_found":
+        return res.status(404).json({ message: "Trek batch not found" })
+      case "past_date":
+        return res.status(400).json({ message: "Start date cannot be in the past" })
+      case "date_has_bookings":
+        return res.status(409).json({
+          message: "This batch has active bookings, so its date cannot change. Cancel them or create a new batch.",
+        })
+      case "seats_below_taken":
+        return res.status(409).json({ message: `${result.taken} seats are already taken; seats cannot be fewer` })
+    }
+    return res.status(200).json({ message: "Trek batch updated", batch: result.batch })
+  } catch (error) {
+    logError("Failed to update trek batch", { route: "/api/admin/trek-batches/:id", method: "PATCH", error })
+    return res.status(500).json({ message: "Failed to update trek batch" })
+  }
+})
 
 /* =========================
    ADMIN PROPERTIES

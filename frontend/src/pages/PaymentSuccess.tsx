@@ -20,6 +20,8 @@ interface Booking {
   status: string
   paymentStatus: string
   camp?: Camp
+  /** Set for a trek booking, which has a start date and people but no duration. */
+  trek?: { name: string; startDate: string } | null
 }
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "")
@@ -183,10 +185,12 @@ function PaymentSuccess() {
                   <h3 className="font-bold text-lg text-gray-900 dark:text-white">
                     {booking.camp.name}
                   </h3>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1 mt-1">
-                    <MapPin size={14} className="text-red-500 shrink-0" />
-                    {booking.camp.location}
-                  </p>
+                  {booking.camp.location && (
+                    <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1 mt-1">
+                      <MapPin size={14} className="text-red-500 shrink-0" />
+                      {booking.camp.location}
+                    </p>
+                  )}
                 </div>
               </div>
             )}
@@ -195,7 +199,7 @@ function PaymentSuccess() {
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-gray-900/40 border border-gray-200 dark:border-gray-700/60">
                 <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1 mb-1">
-                  <Calendar size={14} /> Check-in Date
+                  <Calendar size={14} /> {booking.trek ? "Start Date" : "Check-in Date"}
                 </span>
                 <span className="font-bold text-gray-900 dark:text-white text-base">
                   {booking.date}
@@ -204,10 +208,12 @@ function PaymentSuccess() {
 
               <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-gray-900/40 border border-gray-200 dark:border-gray-700/60">
                 <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1 mb-1">
-                  <Users size={14} /> Guests & Duration
+                  <Users size={14} /> {booking.trek ? "People" : "Guests & Nights"}
                 </span>
                 <span className="font-bold text-gray-900 dark:text-white text-base">
-                  {booking.people} {booking.people === 1 ? "Guest" : "Guests"} · {booking.days} {booking.days === 1 ? "Day" : "Days"}
+                  {booking.trek
+                    ? `${booking.people} ${booking.people === 1 ? "Person" : "People"}`
+                    : `${booking.people} ${booking.people === 1 ? "Guest" : "Guests"} · ${booking.days} ${booking.days === 1 ? "Night" : "Nights"}`}
                 </span>
               </div>
             </div>
