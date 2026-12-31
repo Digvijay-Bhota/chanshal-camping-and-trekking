@@ -256,6 +256,14 @@ export const TREKS: Trek[] = [
     ],
     itineraryIsPartial: true,
     thingsToCarry: SNOW_GEAR,
+    photos: photos("buran-ghati", [
+      "Green meadow with a few tents below a jagged, snow-streaked mountain ridge",
+      "Red dome tents in fresh snow below a snowy slope and cloud",
+      "Yellow tents spread over a grassy hillside beside a forested valley",
+      "Snow-covered mountain peaks under a blue sky",
+      "Snowy peaks above a valley under a blue sky with thin cloud",
+      "Stream running through a rocky valley below snowy slopes and clouds",
+    ]),
   },
   {
     slug: "rupin-pass",
@@ -326,6 +334,13 @@ export const TREKS: Trek[] = [
     intro: [
       "Kanasar Lake is a remote lake about a kilometre across, with small islands and thin ice even in mid-June. Expect steep slopes and deep snow, and note that bears have been seen.",
     ],
+    photos: photos("kanasar-lake", [
+      "Frozen lake in mist below snowy rock slopes",
+      "Partly frozen lake among snowy peaks under a cloudy sky",
+      "Blue mountain lake below a rocky peak under large clouds",
+      "Porter carrying a large red load across a snow slope, with two trekkers far ahead",
+      "Wide snow field below a jagged snowy range under a deep blue sky",
+    ]),
     notice: LAKE_ACCESS_NOTICE,
   },
 ]
