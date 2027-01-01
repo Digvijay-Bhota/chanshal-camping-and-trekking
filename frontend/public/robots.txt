@@ -7,4 +7,4 @@ Disallow: /login
 Disallow: /change-password
 Disallow: /account
 
-Sitemap: https://chanshal-camping-and-trekking-six.vercel.app/sitemap.xml
+Sitemap: https://chanshal.pahadiroots.com.de/sitemap.xml
