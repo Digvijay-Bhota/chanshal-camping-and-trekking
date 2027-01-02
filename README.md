@@ -2,7 +2,7 @@
 
 A full-stack booking website for camps, a hotel and treks in the Chanshal Valley, Himachal Pradesh, India. Guests can browse stays and treks, book and pay online for camps and the hotel, see their bookings, and print a receipt. The owner manages stays, prices, availability and bookings from an admin area.
 
-**Live site:** https://chanshal-camping-and-trekking-six.vercel.app
+**Live site:** https://chanshalcamps.pahadiroots.com.de
 
 > **Payments are in Razorpay TEST mode.** No real money moves yet. The site is a working product that is being prepared for launch, and test bookings made today are cleared before real payments start.
 
