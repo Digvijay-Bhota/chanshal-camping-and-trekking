@@ -117,7 +117,7 @@ app.set("trust proxy", 1)
 app.use(
   cors({
     // The site is reached on its Vercel address (FRONTEND_URL) and on its own subdomain.
-    origin: [process.env.FRONTEND_URL || "http://localhost:5173", "https://chanshal.pahadiroots.com.de"],
+    origin: [process.env.FRONTEND_URL || "http://localhost:5173", "https://chanshalcamps.pahadiroots.com.de"],
     credentials: true,
   }),
 )

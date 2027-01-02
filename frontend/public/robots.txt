@@ -7,4 +7,4 @@ Disallow: /login
 Disallow: /change-password
 Disallow: /account
 
-Sitemap: https://chanshal.pahadiroots.com.de/sitemap.xml
+Sitemap: https://chanshalcamps.pahadiroots.com.de/sitemap.xml

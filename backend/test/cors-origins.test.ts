@@ -30,7 +30,7 @@ async function allowedOrigin(origin: string) {
   return res.headers.get("access-control-allow-origin")
 }
 
-it.each(["https://front.example.test", "https://chanshal.pahadiroots.com.de"])("allows %s", async (origin) => {
+it.each(["https://front.example.test", "https://chanshalcamps.pahadiroots.com.de"])("allows %s", async (origin) => {
   expect(await allowedOrigin(origin)).toBe(origin)
 })
 
