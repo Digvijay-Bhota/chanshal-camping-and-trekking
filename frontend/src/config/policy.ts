@@ -175,6 +175,12 @@ export const PRIVACY: PolicyPageContent = {
       ],
     },
     {
+      heading: "Visit statistics",
+      paragraphs: [
+        "We use Vercel Web Analytics to count page views. It does not use cookies, and we do not send it your name, email or phone number.",
+      ],
+    },
+    {
       heading: "Payments",
       paragraphs: [
         "Payments are handled by Razorpay. We never see or store your card details.",

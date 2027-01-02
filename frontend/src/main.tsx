@@ -2,6 +2,7 @@ import React from "react"
 import ReactDOM from "react-dom/client"
 import { BrowserRouter } from "react-router-dom"
 import { Toaster } from "react-hot-toast"
+import { Analytics } from "@vercel/analytics/react"
 
 import App from "./app"
 import { AuthProvider } from "./context/AuthContext"
@@ -39,5 +40,8 @@ ReactDOM.createRoot(rootElement).render(
       />
 
     </BrowserRouter>
+
+    {/* Page views only; query strings and #fragments are never sent. */}
+    <Analytics beforeSend={(event) => ({ ...event, url: event.url.split(/[?#]/)[0] ?? event.url })} />
   </React.StrictMode>
 )
